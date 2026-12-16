@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>澎水・藍海校園｜國立澎湖高級海事水產職業學校 3D 校園漫遊</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 3D WebGL 畫布容器 -->
+  <div id="canvas-container"></div>
+
+  <!-- ========== 開場首頁（背景為即時旋轉 3D 澎水校園鳥瞰！）========== -->
+  <div id="landing-overlay" class="overlay-screen">
+    <header class="landing-topbar">
+      <div class="brand-left">
+        <span class="brand-icon">⚓</span>
+        <div>
+          <div class="brand-title">澎水・藍海校園</div>
+          <div class="brand-sub">國立澎湖高級海事水產職業學校 3D 校園漫遊</div>
+        </div>
+      </div>
+      <div class="topbar-pills">
+        <span id="landing-weather-pill" class="pill pill-weather">🌤️ 正在讀取澎湖馬公即時天氣...</span>
+        <span class="pill">💻 電腦・📱 手機平板都能逛</span>
+      </div>
+    </header>
+
+    <main class="landing-hero">
+      <section class="hero-card">
+        <div class="school-badge">澎湖縣馬公市民族路 63 號・115 學年度校園配置</div>
+        <h1 class="hero-title">澎水・藍海校園</h1>
+        <p class="hero-desc">
+          從治平路警衛室入口出發，穿過敬業樓連通走廊、大梅花中庭、實習工廠群、臨海 PU 操場，
+          還能過馬路探索澎水游泳池、特教大樓與相對論公園，並即時同步澎湖馬公的天氣與日夜海景！
+        </p>
+
+        <div class="feature-tags">
+          <span>🌤️ 澎湖定位即時天氣</span>
+          <span>🏫 115 學年度找教室</span>
+          <span>🧭 校園路線導航</span>
+          <span>🌅 台灣時間日夜與晚霞</span>
+        </div>
+
+        <!-- 角色與視角快速選擇 -->
+        <div class="setup-grid">
+          <div class="setup-group">
+            <div class="setup-label">選擇人物（澎水薰衣草紫運動服）</div>
+            <div class="choice-row">
+              <button class="choice-btn active" data-gender="female">
+                <span class="avatar-dot avatar-f">👩</span>
+                <span>女同學</span>
+              </button>
+              <button class="choice-btn" data-gender="male">
+                <span class="avatar-dot avatar-m">👦</span>
+                <span>男同學</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="setup-group">
+            <div class="setup-label">預設視角</div>
+            <div class="choice-row">
+              <button class="choice-btn active" data-view="third">
+                <span>🚶</span>
+                <span>第三人稱漫遊</span>
+              </button>
+              <button class="choice-btn" data-view="first">
+                <span>👀</span>
+                <span>第一人稱探索</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-actions">
+          <button id="btn-start-game" class="btn-primary">從警衛室出發逛澎水 →</button>
+          <button id="btn-fullscreen" class="btn-ghost">⛶ 全螢幕</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ========== 遊戲中 HUD ========== -->
+  <div id="hud" class="hidden">
+    <!-- 左上角資訊卡 -->
+    <div class="hud-topleft">
+      <div class="hud-title-row">
+        <span class="hud-title">澎水・藍海校園</span>
+        <span id="hud-view-badge" class="hud-chip">第三人稱</span>
+      </div>
+      <div id="hud-location" class="hud-sub">目前位置：治平路警衛室入口</div>
+      <div class="hud-stats-row">
+        <span>🐾 校園足跡 <strong id="hud-footprint">0 / 18</strong></span>
+        <span id="hud-nav-status" class="hud-nav-tag hidden">🧭 導航中</span>
+      </div>
+      <div id="hud-weather-line" class="hud-weather-line">🌤️ 馬公即時 24°C・藍天白雲</div>
+      <div class="hud-quick-btns">
+        <button id="hud-btn-weather" title="切換天氣 (T)">☁️ 切換天氣</button>
+        <button id="hud-btn-time" title="切換時間 (L)">🕒 切換時間</button>
+        <button id="hud-btn-menu" title="主選單 (Esc)">☰ 選單</button>
+      </div>
+    </div>
+
+    <!-- 右上角即時小地圖（點擊可展開全校地圖） -->
+    <div class="hud-topright">
+      <div class="minimap-frame" id="minimap-click-area" title="點擊展開全校地圖 (M)">
+        <canvas id="minimap-canvas" width="210" height="210"></canvas>
+        <div class="minimap-hint">M 展開全圖</div>
+      </div>
+    </div>
+
+    <!-- 中下方情境互動提示（靠近景點或 NPC 時出現） -->
+    <div id="interact-prompt" class="interact-prompt hidden">
+      <button id="btn-interact-action" class="prompt-pill">
+        <span class="key-cap">E</span>
+        <span id="interact-text">觀看景點介紹</span>
+      </button>
+    </div>
+
+    <!-- 系統通知氣泡 Toast -->
+    <div id="toast-box" class="toast-box hidden"></div>
+
+    <!-- 搭乘電梯中即時樓層顯示器 -->
+    <div id="elevator-ride-hud" class="elevator-ride-hud hidden">
+      <div class="elev-hud-icon">🛗</div>
+      <div class="elev-hud-info">
+        <div id="elev-hud-dir" class="elev-hud-dir">▲ 電梯上升中</div>
+        <div id="elev-hud-floor" class="elev-hud-floor">1F</div>
+      </div>
+    </div>
+
+    <!-- 底部鍵盤快捷列（電腦模式） -->
+    <div id="keybar" class="keybar">
+      <span><b>WASD</b> 行走</span>
+      <span><b>Shift</b> 慢跑</span>
+      <span><b>拖曳/點擊</b> 環視</span>
+      <span><b>空白</b> 跳躍</span>
+      <span><b>Z</b> 蹲下</span>
+      <button data-action="view"><b>V</b> 視角</button>
+      <button data-action="interact"><b>E</b> 互動</button>
+      <button data-action="classrooms"><b>C</b> 找教室</button>
+      <button data-action="tour"><b>F</b> 設施導覽</button>
+      <button data-action="nav"><b>N</b> 導航</button>
+      <button data-action="map"><b>M</b> 地圖</button>
+      <button data-action="weather"><b>T</b> 天氣</button>
+      <button data-action="time"><b>L</b> 時間</button>
+      <button data-action="audio"><b>O</b> 聲音</button>
+      <button data-action="respawn"><b>R</b> 回警衛室</button>
+      <button data-action="menu"><b>Esc</b> 選單</button>
+    </div>
+
+    <!-- 手機／平板觸控操作介面 -->
+    <div id="touch-controls" class="touch-controls hidden">
+      <div id="touch-joystick-zone" class="joystick-zone">
+        <div class="joystick-base">
+          <div id="joystick-knob" class="joystick-knob"></div>
+        </div>
+        <div class="joystick-hint">拖曳移動</div>
+      </div>
+      <div class="touch-actions">
+        <button id="tbtn-interact" class="tbtn tbtn-accent">互動</button>
+        <button id="tbtn-jump" class="tbtn">跳躍</button>
+        <button id="tbtn-sprint" class="tbtn">慢跑</button>
+        <button id="tbtn-crouch" class="tbtn">蹲下</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 彈出視窗群 ========== -->
+
+  <!-- 1. Esc 主選單 -->
+  <div id="modal-menu" class="modal-backdrop hidden">
+    <div class="modal-card modal-menu-card">
+      <div class="modal-header">
+        <div>
+          <div class="modal-kicker" id="menu-weather-kicker">澎湖海事水產職業學校｜馬公即時天氣</div>
+          <h2>澎水・藍海校園 選單</h2>
+        </div>
+        <button class="modal-close" data-close>✕</button>
+      </div>
+
+      <div class="menu-grid">
+        <button class="menu-btn primary" data-close>▶ 繼續漫遊校園</button>
+        <button class="menu-btn" data-open="classrooms">🏫 115 學年度找教室 (C)</button>
+        <button class="menu-btn" data-open="nav">🧭 校園路線導航 (N)</button>
+        <button class="menu-btn" data-open="map">🗺️ 全校平面導覽圖 (M)</button>
+        <button class="menu-btn" id="menu-btn-tour">⭐ 特色設施輪巡導覽 (F)</button>
+        <button class="menu-btn" id="menu-btn-view">👀 切換第一／第三人稱 (V)</button>
+        <button class="menu-btn" id="menu-btn-gender">👕 切換男／女同學</button>
+        <button class="menu-btn" id="menu-btn-respawn">🚪 回到警衛室起點 (R)</button>
+        <button class="menu-btn" data-open="audio">🔊 環境音效設定 (O)</button>
+        <button class="menu-btn" id="menu-btn-touch">📱 切換觸控／鍵盤介面</button>
+      </div>
+
+      <div class="menu-section">
+        <div class="section-title">🌤️ 澎湖天氣切換（預設依澎水定位自動同步）</div>
+        <div class="pill-selector" id="weather-selector">
+          <button data-weather="auto" class="active">📍 即時定位</button>
+          <button data-weather="sunny">☀️ 艷陽高照</button>
+          <button data-weather="partly_cloudy">🌤️ 藍天白雲</button>
+          <button data-weather="overcast">☁️ 多雲陰天</button>
+          <button data-weather="rainy">🌧️ 下雨天</button>
+        </div>
+      </div>
+
+      <div class="menu-section">
+        <div class="section-title">🕒 校園時間切換（預設同步台灣時間）</div>
+        <div class="pill-selector" id="time-selector">
+          <button data-time="auto" class="active">🕒 即時時間</button>
+          <button data-time="day">☀️ 白天</button>
+          <button data-time="sunset">🌅 傍晚夕陽</button>
+          <button data-time="night">🌙 夜晚亮燈</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. C 找教室（115 學年度完整班級／處室／工廠）-->
+  <div id="modal-classrooms" class="modal-backdrop hidden">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <div>
+          <div class="modal-kicker">115 學年度校園配置平面圖</div>
+          <h2>🏫 找教室・行政處室與實習工廠</h2>
+        </div>
+        <button class="modal-close" data-close>✕</button>
+      </div>
+
+      <div class="search-bar-row">
+        <input id="classroom-search" type="text" placeholder="搜尋班級、科別、處室或工廠（例：員生社、航海、餐一甲、游泳池）..." />
+        <select id="classroom-building-filter">
+          <option value="all">全部大樓／區域</option>
+          <option value="莊敬樓">莊敬樓 (1F~5F)</option>
+          <option value="自強樓">自強樓 (1F~2F)</option>
+          <option value="敬業樓">敬業樓 (1F~4F)</option>
+          <option value="綜合實習大樓">綜合實習大樓</option>
+          <option value="實習工廠區">實習工廠區</option>
+          <option value="治平路南側">治平路南側（泳池／特教）</option>
+        </select>
+        <select id="classroom-floor-filter">
+          <option value="all">所有樓層</option>
+          <option value="1F">1F</option>
+          <option value="2F">2F</option>
+          <option value="3F">3F</option>
+          <option value="4F">4F</option>
+          <option value="5F">5F</option>
+          <option value="戶外">戶外</option>
+        </select>
+      </div>
+
+      <div id="classroom-count" class="list-meta"></div>
+      <div id="classroom-list" class="classroom-grid"></div>
+    </div>
+  </div>
+
+  <!-- 3. M 全校地圖 -->
+  <div id="modal-map" class="modal-backdrop hidden">
+    <div class="modal-card modal-map-card">
+      <div class="modal-header">
+        <div>
+          <div class="modal-kicker">點擊橘色或綠色景點圓點可直接傳送前往</div>
+          <h2>🗺️ 國立澎湖海事校園導覽平面圖</h2>
+        </div>
+        <button class="modal-close" data-close>✕</button>
+      </div>
+      <div class="fullmap-wrap">
+        <canvas id="fullmap-canvas" width="640" height="600"></canvas>
+      </div>
+      <div class="map-legend">
+        <span><i class="dot orange"></i> 未探索景點</span>
+        <span><i class="dot green"></i> 已收集足跡</span>
+        <span><i class="dot teal"></i> 你目前的位置</span>
+        <span>↑ 北側臨海（操場・汽車科）｜↓ 南側治平路（泳池・特教・相對論公園）</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. N 校園路線導航 -->
+  <div id="modal-nav" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <div class="modal-kicker">智慧帶路系統</div>
+          <h2>🧭 校園路線導航</h2>
+        </div>
+        <button class="modal-close" data-close>✕</button>
+      </div>
+
+      <div class="nav-form">
+        <label>起點</label>
+        <select id="nav-start-select"></select>
+
+        <label>目的地</label>
+        <select id="nav-end-select"></select>
+
+        <div class="nav-actions">
+          <button id="btn-nav-guide" class="btn-primary">✨ 開始地面帶路</button>
+          <button id="btn-nav-auto" class="btn-secondary">🚶 自動走給我看</button>
+          <button id="btn-nav-clear" class="btn-ghost">清除路線</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. E 景點介紹卡 -->
+  <div id="modal-spot" class="modal-backdrop hidden">
+    <div class="modal-card modal-spot-card">
+      <div class="modal-header">
+        <div>
+          <div id="spot-category" class="modal-kicker">景點介紹</div>
+          <h2 id="spot-title">景點名稱</h2>
+        </div>
+        <button class="modal-close" data-close>✕</button>
+      </div>
+      <p id="spot-summary" class="spot-summary"></p>
+      <ul id="spot-highlights" class="spot-highlights"></ul>
+      <div class="spot-footer">
+        <span id="spot-progress" class="spot-progress">🐾 校園足跡 1 / 18</span>
+        <button class="btn-primary" data-close>繼續探索</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. NPC 對話視窗 -->
+  <div id="modal-npc" class="npc-dialog-bar hidden">
+    <div class="npc-dialog-card">
+      <div class="npc-dialog-head">
+        <div>
+          <span id="npc-name" class="npc-name">警衛伯伯</span>
+          <span id="npc-role" class="npc-role">警衛室守衛</span>
+        </div>
+        <button id="npc-close-btn" class="modal-close">✕</button>
+      </div>
+      <p id="npc-text" class="npc-text"></p>
+      <div class="npc-dialog-footer">
+        <span id="npc-page" class="npc-page">1 / 3</span>
+        <button id="npc-next-btn" class="btn-primary btn-sm">下一句 →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. O 環境音效設定 -->
+  <div id="modal-audio" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <div class="modal-kicker">澎湖臨海環境聲景</div>
+          <h2>🔊 校園聲音設定</h2>
+        </div>
+        <button class="modal-close" data-close>✕</button>
+      </div>
+      <div class="audio-sliders">
+        <label>總音量 <input id="vol-master" type="range" min="0" max="1" step="0.05" value="0.45" /></label>
+        <label>澎湖海浪聲 <input id="vol-ocean" type="range" min="0" max="1" step="0.05" value="0.55" /></label>
+        <label>海風輕拂 <input id="vol-wind" type="range" min="0" max="1" step="0.05" value="0.35" /></label>
+        <label>雨天雨聲 <input id="vol-rain" type="range" min="0" max="1" step="0.05" value="0.6" /></label>
+      </div>
+      <div class="nav-actions">
+        <button id="btn-test-bell" class="btn-secondary">🔔 試聽上下課鐘聲</button>
+        <button id="btn-mute-toggle" class="btn-ghost">🔇 全部靜音</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. 莊敬・自強連通電梯互動介面（三段式臨場體驗：詢問搭乘 → 外呼上下按鈕 → 進電梯按樓層） -->
+  <div id="modal-elevator" class="modal-backdrop hidden">
+    <div id="elev-modal-card" class="modal-card modal-elevator-card">
+      <div class="modal-header">
+        <div>
+          <div id="elev-modal-kicker" class="modal-kicker">莊敬樓 × 自強樓 室內連通電梯</div>
+          <h2 id="elev-modal-title">🛗 要搭乘電梯嗎？</h2>
+        </div>
+        <button id="elev-close-btn" class="modal-close">✕</button>
+      </div>
+
+      <!-- 階段一：抵達電梯口詢問是否搭乘 -->
+      <div id="elev-step-ask" class="elev-step">
+        <p id="elev-ask-desc" class="elev-ask-desc">您已抵達莊敬・自強連通電梯門口（目前位於 1F），是否要呼叫並搭乘電梯？</p>
+        <div class="elev-ask-actions">
+          <button id="btn-elev-yes" class="btn-primary">🛗 要，搭乘電梯</button>
+          <button id="btn-elev-no" class="btn-ghost">先不用</button>
+        </div>
+      </div>
+
+      <!-- 階段二：電梯門外牆面呼叫按鈕（▲ 往上 / ▼ 往下） -->
+      <div id="elev-step-call" class="elev-step hidden">
+        <div class="elev-status-bar">
+          <span>目前樓層：<strong id="elev-call-floor">1F</strong></span>
+          <span class="elev-tip">請按下門旁的「往上」或「往下」呼叫電梯</span>
+        </div>
+        <div class="elev-call-box">
+          <button id="btn-elev-up" class="elev-call-btn">
+            <span class="elev-tri">▲</span>
+            <span>往上</span>
+          </button>
+          <button id="btn-elev-down" class="elev-call-btn">
+            <span class="elev-tri">▼</span>
+            <span>往下</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 階段三：走進電梯車廂內按樓層（懸浮於畫面右側，清楚看見車廂內畫面！） -->
+      <div id="elev-step-cabin" class="elev-step hidden">
+        <div class="elev-status-bar">
+          <span>車廂內目前：<strong id="elev-current-label">1F</strong></span>
+          <span id="elev-dir-badge" class="elev-tip">▲ 上樓方向</span>
+        </div>
+        <div id="elev-floor-buttons" class="elev-floor-list"></div>
+        <div class="elev-cabin-footer">
+          <button id="btn-elev-exit-now" class="btn-ghost btn-full">🚪 走出電梯（留在目前樓層）</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 9. 莊敬樓西／東樓梯間（1F~5F 上下樓選擇） -->
+  <div id="modal-stairs" class="modal-backdrop hidden">
+    <div class="modal-card modal-elevator-card">
+      <div class="modal-header">
+        <div>
+          <div id="stairs-modal-kicker" class="modal-kicker">莊敬樓垂直連通樓梯間（1F ~ 5F）</div>
+          <h2 id="stairs-modal-title">🪜 莊敬樓 西樓梯間</h2>
+        </div>
+        <button class="modal-close" data-close>✕</button>
+      </div>
+      <div class="elev-status-bar">
+        <span>目前樓層：<strong id="stairs-current-label">1F</strong></span>
+        <span class="elev-tip">選擇要走樓梯前往的樓層</span>
+      </div>
+      <div class="elev-ask-actions" style="margin-bottom:10px;">
+        <button id="btn-stairs-up" class="btn-primary">⬆️ 上一層樓</button>
+        <button id="btn-stairs-down" class="btn-secondary">⬇️ 下一層樓</button>
+      </div>
+      <div id="stairs-floor-buttons" class="elev-floor-list"></div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js?v=20261216b"></script>
+</body>
+</html>
