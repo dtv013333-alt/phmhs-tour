@@ -13,7 +13,7 @@
     const MY_LIFF_ID = "2013234973-drzptqKL";
     const GIFT_IMAGE_URL = "https://dtv013333-alt.github.io/phmhs-tour/gift.png";
     const TARGET_WEBSITE_URL = "https://dtv013333-alt.github.io/phmhs-tour/";
-    const ALT_TEXT = "🎁 請到學習中心找出禮物位置";
+    const CARD_TEXT = "🎁 請到學習中心找出禮物位置";
 
     async function main() {
       try {
@@ -26,7 +26,7 @@
           const result = await liff.shareTargetPicker([
             {
               type: "flex",
-              altText: ALT_TEXT,
+              altText: CARD_TEXT,
               contents: {
                 type: "bubble",
                 hero: {
@@ -35,6 +35,24 @@
                   size: "full",
                   aspectRatio: "1:1",
                   aspectMode: "cover",
+                  action: {
+                    type: "uri",
+                    uri: TARGET_WEBSITE_URL
+                  }
+                },
+                body: {
+                  type: "box",
+                  layout: "vertical",
+                  contents: [
+                    {
+                      type: "text",
+                      text: CARD_TEXT,
+                      weight: "bold",
+                      size: "md",
+                      align: "center",
+                      wrap: true
+                    }
+                  ],
                   action: {
                     type: "uri",
                     uri: TARGET_WEBSITE_URL
