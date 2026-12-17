@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>發送神秘小禮物</title>
+  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+</head>
+<body style="font-family: sans-serif; text-align: center; padding-top: 50px;">
+  <p id="status">正在準備禮物卡片...</p>
+
+  <script>
+    const MY_LIFF_ID = "2013234973-drzptqKL";
+    const GIFT_IMAGE_URL = "https://dtv013333-alt.github.io/phmhs-tour/gift.png";
+    const TARGET_WEBSITE_URL = "https://dtv013333-alt.github.io/phmhs-tour/";
+    const ALT_TEXT = "🎁 請到學習中心找出禮物位置";
+
+    async function main() {
+      try {
+        await liff.init({ liffId: MY_LIFF_ID });
+        if (!liff.isLoggedIn()) {
+          liff.login();
+          return;
+        }
+        if (liff.isApiAvailable('shareTargetPicker')) {
+          const result = await liff.shareTargetPicker([
+            {
+              type: "flex",
+              altText: ALT_TEXT,
+              contents: {
+                type: "bubble",
+                hero: {
+                  type: "image",
+                  url: GIFT_IMAGE_URL,
+                  size: "full",
+                  aspectRatio: "1:1",
+                  aspectMode: "cover",
+                  action: {
+                    type: "uri",
+                    uri: TARGET_WEBSITE_URL
+                  }
+                }
+              }
+            }
+          ]);
+          if (result) {
+            document.getElementById("status").innerText = "禮物已成功送出！";
+            liff.closeWindow();
+          } else {
+            document.getElementById("status").innerText = "已取消發送。";
+          }
+        } else {
+          document.getElementById("status").innerText = "請在手機版 LINE 內開啟此連結。";
+        }
+      } catch (err) {
+        document.getElementById("status").innerText = "發生錯誤：" + err.message;
+      }
+    }
+    main();
+  </script>
+</body>
+</html>
