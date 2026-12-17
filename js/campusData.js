@@ -1010,8 +1010,8 @@ export const CLASSROOMS = [
   // === 敬業樓（南棟 4F）===
   { id: 'jy-1-nav3', name: '航三（航海科）', building: '敬業樓', floor: '1F', dept: '航海科', x: -20, z: 22, yaw: Math.PI },
   { id: 'jy-1-rhythm', name: '韻律教室', building: '敬業樓', floor: '1F', dept: '專科教室', x: -11, z: 22, yaw: Math.PI },
-  { id: 'jy-1-sa', name: '學務處', building: '敬業樓', floor: '1F', dept: '行政處室', x: 11, z: 37.5, yaw: 0 },
-  { id: 'jy-1-mil', name: '教官室', building: '敬業樓', floor: '1F', dept: '行政處室', x: 14, z: 37.5, yaw: 0 },
+  { id: 'jy-1-sa', name: '學務處', building: '敬業樓', floor: '1F', dept: '行政處室', x: 22, z: 37.5, yaw: 0 },
+  { id: 'jy-1-mil', name: '教官室', building: '敬業樓', floor: '1F', dept: '行政處室', x: 24, z: 37.5, yaw: 0 },
 
   { id: 'jy-2-music', name: '音樂教室', building: '敬業樓', floor: '2F', dept: '專科教室', x: -20, z: 22, yaw: Math.PI },
   { id: 'jy-2-calm', name: '放心室', building: '敬業樓', floor: '2F', dept: '行政處室', x: -12, z: 22, yaw: Math.PI },
@@ -1196,64 +1196,179 @@ export const NPCS = [
   }
 ];
 
-// 校園路線導航節點圖（Dijkstra 尋路使用）
+// 校園路線導航節點圖（Dijkstra 多樓層大路尋路；hidden: true 為內部防卡關轉折點，不顯示於下拉選單）
 export const NAV_NODES = [
-  { id: 'guard', name: '警衛室入口（起點）', x: -12, z: 48 },
-  { id: 'pavilion', name: '敬業樓連通走廊口', x: -20.5, z: 38 },
-  { id: 'library', name: '海洋圖書館前', x: -26, z: 39 },
-  { id: 'jy-pass', name: '敬業樓連通走廊', x: -20.5, z: 29 },
-  { id: 'plaza-s', name: '中庭梅花廣場（南）', x: -16, z: 16 },
-  { id: 'plaza-c', name: '中庭梅花廣場（中央）', x: 6, z: 0 },
-  { id: 'plaza-n', name: '司令台與莊敬樓前', x: 6, z: -20 },
-  { id: 'zj-e', name: '莊敬樓東側（餐廳）', x: 35, z: -23 },
-  { id: 'zj-w', name: '莊敬・自強連通電梯前', x: -25.5, z: -26.8 },
-  { id: 'zj-pass-entry', name: '電梯左轉戶外斜坡口', x: -29.9, z: -26.5 },
-  { id: 'zj-ramp-end', name: '戶外斜坡北端（接弧形樓梯）', x: -29.9, z: -38.0 },
-  { id: 'zj-track-ramp', name: '弧形往下樓梯出口（操場）', x: -26.2, z: -44.2 },
-  { id: 'zq-pass', name: '自強樓穿堂', x: -34, z: -2 },
-  { id: 'admin-w', name: '新行政大樓西側', x: 45.2, z: -4 },
-  { id: 'admin-pass', name: '新行政大樓穿堂', x: 55, z: -4 },
-  { id: 'main-gate', name: '民族路正門（校門）', x: 75, z: -4 },
-  { id: 'act-n', name: '學生活動中心前', x: 45.2, z: 27 },
-  { id: 'side-gate', name: '側門車道', x: 35, z: 48 },
-  { id: 'road-mid', name: '治平路（警衛室前）', x: -12, z: 55 },
-  { id: 'road-pool', name: '治平路（游泳池入口）', x: -18, z: 58 },
-  { id: 'road-sped', name: '治平路（特教大樓前）', x: 26, z: 58 },
-  { id: 'road-park', name: '治平路（相對論公園口）', x: 56, z: 58 },
-  { id: 'park-c', name: '相對論公園草坪', x: 58, z: 72 },
-  { id: 'road-east', name: '治平路・民族路口', x: 82, z: 55 },
-  { id: 'fac-lane-s', name: '實習工廠大道（水食）', x: -49, z: 28 },
-  { id: 'fac-lane-m', name: '實習工廠大道（輪機）', x: -49, z: 2 },
-  { id: 'fac-lane-n', name: '實習工廠大道（航海）', x: -49, z: -18 },
-  { id: 'gym-front', name: '綜合體育館／實習大樓', x: -49, z: -38 },
-  { id: 'dorm-lane', name: '養殖工廠／學生宿舍', x: -77, z: -18 },
-  { id: 'track-s', name: '臨海操場／操場司令台', x: 4, z: -53 },
-  { id: 'auto-front', name: '汽車教學實習大樓前', x: 26, z: -82 }
+  // === 下拉選單可見目的地（依使用者指定順序排列）===
+  { id: 'guard', name: '警衛室入口（起點）', x: -12, z: 48, floor: 1 },
+  { id: 'learning-center', name: '學習中心（資源班）', x: 6.75, z: -30.8, floor: 5, tight: true },
+  { id: 'counseling-office', name: '輔導室', x: -11.5, z: 25.5, floor: 2, tight: true },
+  { id: 'student-affairs', name: '學務處', x: 22.0, z: 36.6, floor: 1 },
+  { id: 'library', name: '海洋圖書館前', x: -25.2, z: 38.2, floor: 1 },
+  { id: 'jy-pass', name: '敬業樓連通走廊', x: -20.5, z: 29.0, floor: 1 },
+  { id: 'plaza-c', name: '中庭梅花廣場', x: 6.0, z: 0.0, floor: 1 },
+  { id: 'zj-w', name: '莊敬樓電梯前', x: -26.5, z: -26.4, floor: 1, tight: true },
+  { id: 'zj-ramp-end', name: '戶外斜坡北端（接弧形樓梯）', x: -29.9, z: -38.0, floor: 1, tight: true },
+  { id: 'zj-track-ramp', name: '弧形往下樓梯出口（操場）', x: -26.2, z: -44.2, floor: 1, tight: true },
+  { id: 'zq-pass', name: '自強樓穿堂', x: -34.0, z: -2.0, floor: 1 },
+  { id: 'main-gate', name: '民族路正門（校門）', x: 75.0, z: -4.0, floor: 1 },
+  { id: 'act-n', name: '學生活動中心前', x: 41.5, z: 27.0, floor: 1 },
+  { id: 'side-gate', name: '側門車道', x: 35.0, z: 48.0, floor: 1 },
+  { id: 'road-sped', name: '治平路（特教大樓前）', x: 26.0, z: 55.0, floor: 1 },
+  { id: 'park-c', name: '相對論公園草坪', x: 60.0, z: 71.0, floor: 1 },
+  { id: 'fac-lane-s', name: '實習工廠（水產食品）', x: -49.0, z: 28.0, floor: 1 },
+  { id: 'fac-lane-m', name: '實習工廠（輪機）', x: -49.0, z: -2.0, floor: 1 },
+  { id: 'fac-lane-n', name: '實習工廠（航海）', x: -49.0, z: -18.0, floor: 1 },
+  { id: 'gym-front', name: '綜合體育館／實習大樓', x: -49.5, z: -38.0, floor: 1 },
+  { id: 'dorm-lane', name: '養殖工廠／學生宿舍', x: -78.0, z: -18.0, floor: 1 },
+  { id: 'track-s', name: '操場', x: 4.0, z: -53.0, floor: 1 },
+  { id: 'auto-front', name: '汽車教學實習大樓前', x: 26.0, z: -82.0, floor: 1 },
+
+  // === 內部大路與避障轉折節點（hidden: true，確保全程走大路、完全避開樹木／車輛／球架／水槽／牆角）===
+  // 警衛室北側＆敬業樓南側大通道（避開 (-15.5, 41.5) 榕樹與機車棚）
+  { id: 'guard-n', name: '警衛室內側通道', x: -12.0, z: 38.5, floor: 1, hidden: true },
+  { id: 'pavilion', name: '敬業樓連通走廊口', x: -20.5, z: 38.5, floor: 1, hidden: true },
+  { id: 'jy-south-mid', name: '敬業樓中央穿堂南口', x: 4.3, z: 38.5, floor: 1, hidden: true },
+  { id: 'jy-south-e', name: '學務處東側大道', x: 35.0, z: 38.5, floor: 1, hidden: true },
+  { id: 'jy-center-pass', name: '敬業樓1F中央穿堂', x: 4.3, z: 29.0, floor: 1, hidden: true, tight: true },
+  { id: 'jy-center-n', name: '敬業樓中央穿堂北口', x: 4.3, z: 23.0, floor: 1, hidden: true, tight: true },
+
+  // 敬業樓 1F 中央折返樓梯 → 敬業樓 2F 北側走廊（通往輔導室）
+  { id: 'jy-stair-entry', name: '敬業中央梯1F入口', x: 0.75, z: 23.4, floor: 1, hidden: true, tight: true },
+  { id: 'jy-stair-1f', name: '敬業中央梯下段起點', x: 0.75, z: 25.3, floor: 1, yHint: 0.12, hidden: true, tight: true },
+  { id: 'jy-stair-lw', name: '敬業中央梯1.5F西平台', x: 0.75, z: 31.8, floor: 1, yHint: 1.85, hidden: true, tight: true },
+  { id: 'jy-stair-le', name: '敬業中央梯1.5F東平台', x: 1.80, z: 31.8, floor: 1, yHint: 1.85, hidden: true, tight: true },
+  { id: 'jy-stair-2f', name: '敬業中央梯2F出口', x: 1.80, z: 25.5, floor: 2, yHint: 3.7, hidden: true, tight: true },
+
+  // 中庭梅花廣場大路（靠左側自強樓直通莊敬電梯，避開樹木、籃球架、停車格汽車與升旗桿！）
+  { id: 'plaza-sw', name: '梅花廣場西南角', x: -20.5, z: 13.5, floor: 1, hidden: true },
+  { id: 'plaza-w-mid', name: '梅花廣場西側（靠自強樓）', x: -19.5, z: -2.0, floor: 1, hidden: true },
+  { id: 'plaza-nw', name: '梅花廣場西北側', x: -21.0, z: -16.0, floor: 1, hidden: true },
+  { id: 'zj-elev-gap-s', name: '莊敬電梯走廊入口南', x: -23.5, z: -20.5, floor: 1, hidden: true, tight: true },
+  { id: 'zj-elev-gap-n', name: '莊敬電梯走廊入口北', x: -23.5, z: -26.4, floor: 1, hidden: true, tight: true },
+  { id: 'plaza-s-mid', name: '梅花廣場南側大路', x: 4.3, z: 12.0, floor: 1, hidden: true },
+  { id: 'plaza-se', name: '梅花廣場東南大路', x: 20.0, z: 3.8, floor: 1, hidden: true },
+  { id: 'plaza-e-lane', name: '中庭東側主走道', x: 38.5, z: 3.8, floor: 1, hidden: true },
+  { id: 'plaza-e-south', name: '活動中心西側主道', x: 37.5, z: 27.0, floor: 1, hidden: true },
+
+  // 莊敬樓電梯外左轉 → 戶外斜坡 → 弧形樓梯 → 操場
+  { id: 'zj-pass-entry', name: '電梯左轉戶外斜坡口', x: -29.9, z: -26.4, floor: 1, hidden: true, tight: true },
+  { id: 'zj-arc-mid', name: '弧形樓梯中段', x: -28.6, z: -41.9, floor: 1, hidden: true, tight: true },
+  { id: 'track-w', name: '操場西南彎道', x: -14.0, z: -50.5, floor: 1, hidden: true },
+
+  // 莊敬樓 5F 電梯 → 5F 走廊 → 學習中心前門（室內）
+  { id: 'zj-5f-elev', name: '莊敬樓5F電梯口', x: -26.5, z: -26.4, floor: 5, hidden: true, tight: true },
+  { id: 'zj-5f-door-out', name: '學習中心前門走廊', x: 7.31, z: -26.4, floor: 5, hidden: true, tight: true },
+  { id: 'zj-5f-door-in', name: '學習中心前門入口', x: 7.31, z: -29.1, floor: 5, hidden: true, tight: true },
+
+  // 莊敬樓 2F / 3F / 4F 電梯口（供玩家從其他樓層「目前所在位置」自動搭電梯下 1F 或上 5F！）
+  { id: 'zj-2f-elev', name: '莊敬樓2F電梯口', x: -26.5, z: -26.4, floor: 2, hidden: true, tight: true },
+  { id: 'zj-3f-elev', name: '莊敬樓3F電梯口', x: -26.5, z: -26.4, floor: 3, hidden: true, tight: true },
+  { id: 'zj-4f-elev', name: '莊敬樓4F電梯口', x: -26.5, z: -26.4, floor: 4, hidden: true, tight: true },
+
+  // 新行政大樓穿堂與外圍治平路／民族路大路（避開路燈、照壁、長椅與圍牆）
+  { id: 'admin-w', name: '新行政大樓西側', x: 45.2, z: -4.0, floor: 1, hidden: true },
+  { id: 'admin-pass', name: '新行政大樓穿堂', x: 55.0, z: -4.0, floor: 1, hidden: true },
+  { id: 'road-mid', name: '治平路（警衛室前）', x: -12.0, z: 55.0, floor: 1, hidden: true },
+  { id: 'road-west', name: '治平路（工廠南口）', x: -49.0, z: 55.0, floor: 1, hidden: true },
+  { id: 'road-side', name: '治平路（側門前）', x: 35.0, z: 55.0, floor: 1, hidden: true },
+  { id: 'road-park', name: '治平路（相對論公園口）', x: 60.0, z: 55.0, floor: 1, hidden: true },
+  { id: 'road-east', name: '治平路・民族路口', x: 83.0, z: 55.0, floor: 1, hidden: true },
+  { id: 'minzu-gate', name: '民族路正門外側', x: 83.0, z: -4.0, floor: 1, hidden: true },
+
+  // 西側實習工廠區大路（完全避開綜合實習大樓、航海工廠與海堤！）
+  { id: 'fac-cross-e', name: '輪機航海間路口東', x: -49.0, z: -7.0, floor: 1, hidden: true },
+  { id: 'fac-cross-w', name: '輪機航海間路口西', x: -78.0, z: -7.0, floor: 1, hidden: true },
+  { id: 'gym-track-w', name: '實習大樓南側車道西', x: -49.5, z: -41.5, floor: 1, hidden: true },
+  { id: 'gym-track-e', name: '實習大樓南側車道東', x: -34.0, z: -41.5, floor: 1, hidden: true }
 ];
 
 export const NAV_EDGES = [
-  ['guard', 'pavilion'], ['guard', 'road-mid'],
-  ['pavilion', 'library'], ['pavilion', 'jy-pass'],
-  ['library', 'fac-lane-s'],
-  ['jy-pass', 'plaza-s'], ['jy-pass', 'side-gate'],
-  ['plaza-s', 'plaza-c'], ['plaza-s', 'act-n'],
-  ['plaza-c', 'plaza-n'], ['plaza-c', 'admin-w'], ['plaza-c', 'zq-pass'],
-  ['plaza-n', 'zj-e'], ['plaza-n', 'zj-w'],
-  ['zj-e', 'admin-w'],
-  ['zj-w', 'zq-pass'], ['zj-w', 'zj-pass-entry'], ['zj-pass-entry', 'zj-ramp-end'],
-  ['zj-ramp-end', 'zj-track-ramp'], ['zj-track-ramp', 'track-s'],
-  ['admin-w', 'admin-pass'], ['admin-w', 'act-n'],
+  // 1. 警衛室入口 ↔ 敬業樓連通走廊 / 海洋圖書館 / 學務處 / 治平路
+  ['guard', 'guard-n'],
+  ['guard', 'road-mid'],
+  ['guard-n', 'pavilion'],
+  ['guard-n', 'jy-south-mid'],
+  ['pavilion', 'library'],
+  ['pavilion', 'jy-pass'],
+  ['jy-south-mid', 'student-affairs'],
+  ['jy-south-mid', 'jy-center-pass'],
+  ['student-affairs', 'jy-south-e'],
+  ['jy-south-e', 'side-gate'],
+  ['jy-south-e', 'plaza-e-south'],
+
+  // 2. 敬業樓中央穿堂 ↔ 敬業樓 1F 中央折返樓梯 ↔ 2F 輔導室
+  ['jy-center-pass', 'jy-center-n'],
+  ['jy-center-n', 'jy-stair-entry'],
+  ['jy-center-n', 'plaza-s-mid'],
+  ['jy-stair-entry', 'jy-stair-1f'],
+  ['jy-stair-1f', 'jy-stair-lw'],
+  ['jy-stair-lw', 'jy-stair-le'],
+  ['jy-stair-le', 'jy-stair-2f'],
+  ['jy-stair-2f', 'counseling-office'],
+
+  // 3. 敬業樓連通走廊 ↔ 梅花廣場（西側沿自強樓大路 / 中央 / 東側大路）
+  ['jy-pass', 'plaza-sw'],
+  ['plaza-sw', 'plaza-w-mid'],
+  ['plaza-sw', 'plaza-s-mid'],
+  ['plaza-s-mid', 'plaza-c'],
+  ['plaza-w-mid', 'plaza-c'],
+  ['plaza-w-mid', 'zq-pass'],
+  ['plaza-w-mid', 'plaza-nw'],
+  ['plaza-nw', 'zj-elev-gap-s'],
+  ['zj-elev-gap-s', 'zj-elev-gap-n'],
+  ['zj-elev-gap-n', 'zj-w'],
+
+  // 4. 莊敬樓電梯前 ↔ 戶外斜坡 ↔ 弧形樓梯 ↔ 臨海操場 ↔ 汽車大樓
+  ['zj-w', 'zj-pass-entry'],
+  ['zj-pass-entry', 'zj-ramp-end'],
+  ['zj-ramp-end', 'zj-arc-mid'],
+  ['zj-arc-mid', 'zj-track-ramp'],
+  ['zj-track-ramp', 'track-w'],
+  ['track-w', 'track-s'],
+  ['track-s', 'auto-front'],
+
+  // 5. 莊敬樓電梯 1F ↔ 5F（自動帶我走模式統一搭乘電梯，不詢問！）↔ 學習中心（資源班）
+  ['zj-w', 'zj-5f-elev', { weight: 8, action: 'elevator' }],
+  ['zj-2f-elev', 'zj-w', { weight: 6, action: 'elevator' }],
+  ['zj-2f-elev', 'zj-5f-elev', { weight: 6, action: 'elevator' }],
+  ['zj-3f-elev', 'zj-w', { weight: 6, action: 'elevator' }],
+  ['zj-3f-elev', 'zj-5f-elev', { weight: 6, action: 'elevator' }],
+  ['zj-4f-elev', 'zj-w', { weight: 6, action: 'elevator' }],
+  ['zj-4f-elev', 'zj-5f-elev', { weight: 6, action: 'elevator' }],
+  ['zj-5f-elev', 'zj-5f-door-out'],
+  ['zj-5f-door-out', 'zj-5f-door-in'],
+  ['zj-5f-door-in', 'learning-center'],
+
+  // 6. 中庭東側大路 ↔ 新行政大樓穿堂 ↔ 民族路正門 ↔ 學生活動中心
+  ['plaza-c', 'plaza-se'],
+  ['plaza-se', 'plaza-e-lane'],
+  ['plaza-e-lane', 'admin-w'],
+  ['plaza-e-lane', 'plaza-e-south'],
+  ['plaza-e-south', 'act-n'],
+  ['admin-w', 'admin-pass'],
   ['admin-pass', 'main-gate'],
-  ['main-gate', 'road-east'],
-  ['act-n', 'side-gate'],
-  ['side-gate', 'road-sped'],
-  ['road-mid', 'road-pool'], ['road-mid', 'road-sped'],
-  ['road-sped', 'road-park'],
-  ['road-park', 'park-c'], ['road-park', 'road-east'],
+  ['main-gate', 'minzu-gate'],
+  ['minzu-gate', 'road-east'],
+
+  // 7. 治平路大馬路 ↔ 警衛室 / 特教大樓 / 相對論公園 / 西側工廠南口（優先經梅花廣場→敬業樓連通道→警衛室→特教大樓前，不鑽縫隙！）
+  ['road-mid', 'road-west'],
+  ['road-west', 'fac-lane-s'],
+  ['road-mid', 'road-sped'],
+  ['road-sped', 'road-side'],
+  ['road-side', 'side-gate', { weight: 95 }],
+  ['road-side', 'road-park'],
+  ['road-park', 'park-c'],
+  ['road-park', 'road-east'],
+
+  // 8. 自強樓穿堂 ↔ 西側實習工廠大道 ↔ 養殖宿舍 / 體育館 / 操場
   ['zq-pass', 'fac-lane-m'],
   ['fac-lane-s', 'fac-lane-m'],
-  ['fac-lane-m', 'fac-lane-n'],
-  ['fac-lane-n', 'gym-front'], ['fac-lane-n', 'dorm-lane'],
-  ['gym-front', 'track-s'],
-  ['track-s', 'auto-front']
+  ['fac-lane-m', 'fac-cross-e'],
+  ['fac-cross-e', 'fac-lane-n'],
+  ['fac-cross-e', 'fac-cross-w'],
+  ['fac-cross-w', 'dorm-lane'],
+  ['fac-lane-n', 'gym-front'],
+  ['gym-front', 'gym-track-w'],
+  ['gym-track-w', 'gym-track-e'],
+  ['gym-track-e', 'zj-track-ramp']
 ];

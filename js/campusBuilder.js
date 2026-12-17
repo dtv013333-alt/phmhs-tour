@@ -4083,9 +4083,9 @@ export function buildCampus(scene) {
   corridorSign.position.set(-20.5, 3.18, 34.1);
   campusGroup.add(corridorSign);
 
-  // 機車停車棚正前方：進入學務處與教官室的 1F 大門與雨遮
+  // 機車停車棚正前方偏東側（紅圈指定位置 x=22.0）：進入學務處與教官室的 1F 大門與雨遮
   const officeDoorGroup = new THREE.Group();
-  officeDoorGroup.position.set(12, 0, 34.15);
+  officeDoorGroup.position.set(22.0, 0, 34.15);
   const doorFrame = new THREE.Mesh(
     new THREE.BoxGeometry(4.2, 2.9, 0.25),
     new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.5 })

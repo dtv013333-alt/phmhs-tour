@@ -156,7 +156,8 @@ const elevRide = {
   cabinY: 0,
   closingFloor: null,
   closingStartMs: 0,
-  wasNearElevator: false
+  wasNearElevator: false,
+  autoTargetFloor: null
 };
 
 // 第一人稱雙手（掛在相機上）
@@ -422,25 +423,46 @@ elFloorFilter.addEventListener('change', renderClassroomList);
 // =========================================================================
 const elNavStart = document.getElementById('nav-start-select');
 const elNavEnd = document.getElementById('nav-end-select');
+const selectableNavNodes = NAV_NODES.filter(n => !n.hidden);
 
 elNavStart.innerHTML = `<option value="__current__">📍 目前所在位置</option>` +
-  NAV_NODES.map(n => `<option value="${n.id}">${n.name}</option>`).join('');
-elNavEnd.innerHTML = NAV_NODES.map(n => `<option value="${n.id}">${n.name}</option>`).join('');
+  selectableNavNodes.map(n => `<option value="${n.id}">${n.name}</option>`).join('');
+elNavEnd.innerHTML = selectableNavNodes.map(n => `<option value="${n.id}">${n.name}</option>`).join('');
 elNavEnd.value = 'track-s';
+
+// 自動帶路防卡住追蹤器
+const autoWalkGuard = {
+  stuckSec: 0,
+  steerSide: 1,
+  lastWpId: null,
+  reset() {
+    this.stuckSec = 0;
+    this.lastWpId = null;
+  }
+};
 
 function launchNavigation(autoWalk) {
   const startVal = elNavStart.value;
   const endVal = elNavEnd.value;
+  let startFloor = playerFloor;
   const startParam = startVal === '__current__' ? playerPos : startVal;
   if (startVal !== '__current__') {
     const node = NAV_NODES.find(n => n.id === startVal);
-    if (node) teleportTo(node.x, node.z, 0, null);
+    if (node) {
+      startFloor = node.floor || 1;
+      teleportTo(node.x, node.z, 0, null, startFloor);
+    }
   }
-  nav.startRoute(startParam, endVal, autoWalk);
+  autoWalkGuard.reset();
+  nav.startRoute(startParam, endVal, autoWalk, startFloor);
   elHudNavStatus.textContent = `🧭 前往：${nav.getTargetName()}`;
   elHudNavStatus.classList.remove('hidden');
   closeAllModals();
-  showToast(autoWalk ? `開始自動帶路前往「${nav.getTargetName()}」（按移動鍵可隨時接手）` : `已繪製地面導航路線：${nav.getTargetName()}`);
+  showToast(
+    autoWalk
+      ? `開始自動帶路前往「${nav.getTargetName()}」（按移動鍵可隨時接手）`
+      : `已繪製導航路線：${nav.getTargetName()}（跟提示自己走！）`
+  );
 }
 
 document.getElementById('btn-nav-guide').addEventListener('click', () => launchNavigation(false));
@@ -559,6 +581,7 @@ function callElevatorAndBoard(dir) {
   elevRide.callDir = dir;
   elevRide.fromFloor = playerFloor;
   elevRide.toFloor = playerFloor;
+  elevRide.autoTargetFloor = null;
   elevRide.phaseStartMs = performance.now();
   elevRide.startPos.copy(playerPos);
   elevRide.cabinY = ELEVATOR_CONFIG.floorHeights[playerFloor];
@@ -566,6 +589,28 @@ function callElevatorAndBoard(dir) {
   audio.playElevatorChime(false);
 
   elElevHudDir.textContent = dir === 'up' ? '▲ 電梯已抵達，開門進入中...' : '▼ 電梯已抵達，開門進入中...';
+  elElevHudFloor.textContent = `${playerFloor}F`;
+  elElevRideHud.classList.remove('hidden');
+}
+
+// 自動帶我走專用：抵達電梯口時免詢問直接搭乘電梯前往目標樓層（例如 1F ⇄ 5F 學習中心）！
+function startAutoElevatorRide(targetFloor) {
+  if (elevRide.active || targetFloor === playerFloor) return;
+  closeAllModals();
+  const dir = targetFloor > playerFloor ? 'up' : 'down';
+  elevRide.active = true;
+  elevRide.phase = 'opening_in';
+  elevRide.callDir = dir;
+  elevRide.fromFloor = playerFloor;
+  elevRide.toFloor = targetFloor;
+  elevRide.autoTargetFloor = targetFloor;
+  elevRide.phaseStartMs = performance.now();
+  elevRide.startPos.copy(playerPos);
+  elevRide.cabinY = ELEVATOR_CONFIG.floorHeights[playerFloor] ?? 0;
+  campus.elevatorRig.setCabinY(elevRide.cabinY);
+  audio.playElevatorChime(false);
+
+  elElevHudDir.textContent = `${dir === 'up' ? '▲' : '▼'} 自動搭乘電梯前往 ${targetFloor}F...`;
   elElevHudFloor.textContent = `${playerFloor}F`;
   elElevRideHud.classList.remove('hidden');
 }
@@ -792,10 +837,12 @@ function teleportTo(x, z, yaw = 0, toastMsg = null, targetFloor = 1) {
   if (elevRide.active) {
     elevRide.active = false;
     elevRide.phase = 'idle';
+    elevRide.autoTargetFloor = null;
     elElevRideHud.classList.add('hidden');
   }
   elevRide.wasNearElevator = false;
   activeStairState = null;
+  autoWalkGuard.reset();
   playerFloor = targetFloor;
   floorBaseY = targetFloor === 1
     ? getGroundHeight(x, z)
@@ -1281,10 +1328,21 @@ function updateElevatorRide(dt) {
     playerYaw = 0; // 進入車廂並轉身面對北側電梯門
     playerChar.updateAnimation(dt, 5, false, true, false);
     if (t >= 1) {
-      // 走進電梯後停在車廂內，彈出右側樓層按鈕讓玩家親手按樓層！
-      elevRide.phase = 'inside_panel';
-      elevRide.phaseStartMs = now;
-      openElevatorCabinStep();
+      if (elevRide.autoTargetFloor !== null && elevRide.autoTargetFloor !== elevRide.fromFloor) {
+        // 自動帶我走模式：直接關門並開往目標樓層，不跳出詢問或樓層按鈕視窗！
+        elevRide.toFloor = elevRide.autoTargetFloor;
+        elevRide.phase = 'closing';
+        elevRide.phaseStartMs = now;
+        audio.playElevatorChime(false);
+        elElevHudDir.textContent = elevRide.toFloor > elevRide.fromFloor
+          ? `▲ 關門中（自動前往 ${elevRide.toFloor}F）`
+          : `▼ 關門中（自動前往 ${elevRide.toFloor}F）`;
+      } else {
+        // 手動搭電梯模式：走進車廂後停下，彈出右側樓層按鈕讓玩家親手按樓層！
+        elevRide.phase = 'inside_panel';
+        elevRide.phaseStartMs = now;
+        openElevatorCabinStep();
+      }
     }
   } else if (elevRide.phase === 'inside_panel') {
     playerPos.copy(cabinCenter);
@@ -1342,8 +1400,10 @@ function updateElevatorRide(dt) {
     playerYaw = exitCfg.yaw;
     playerChar.updateAnimation(dt, 5, false, true, false);
     if (t >= 1) {
+      const wasAutoElev = elevRide.autoTargetFloor !== null;
       elevRide.active = false;
       elevRide.phase = 'idle';
+      elevRide.autoTargetFloor = null;
       activeStairState = null;
       elevRide.closingFloor = elevRide.toFloor;
       elevRide.closingStartMs = now;
@@ -1351,7 +1411,11 @@ function updateElevatorRide(dt) {
       cameraYaw = exitCfg.yaw;
       cameraPitch = -0.04;
       elElevRideHud.classList.add('hidden');
-      if (elevRide.toFloor === elevRide.fromFloor) {
+      if (wasAutoElev && nav.isAutoWalking()) {
+        nav.advancePastElevator(elevRide.toFloor);
+        autoWalkGuard.reset();
+        showToast(`🛗 已抵達 ${elevRide.toFloor}F，繼續自動帶路前往「${nav.getTargetName()}」...`, 2800);
+      } else if (elevRide.toFloor === elevRide.fromFloor) {
         showToast(`🚪 已走出電梯，留在 ${elevRide.toFloor}F`, 2200);
       } else if (elevRide.toFloor === 5) {
         showToast('🎉 已抵達莊敬樓 5F！電梯正前方即是「網路控制室」，往右沿洗手槽走廊可走到男廁與女廁', 4600);
@@ -1454,16 +1518,16 @@ function animate() {
     }
   }
 
-  const navAuto = playerFloor === 1
-    ? nav.update(dt, elapsed, playerPos, (doneName) => {
-        elHudNavStatus.classList.add('hidden');
-        showToast(`🎉 已抵達目的地「${doneName}」！`, 3200);
-      })
-    : null;
+  const navAuto = nav.update(dt, elapsed, playerPos, playerFloor, (doneName) => {
+    elHudNavStatus.classList.add('hidden');
+    autoWalkGuard.reset();
+    showToast(`🎉 已抵達目的地「${doneName}」！`, 3200);
+  });
 
   // 使用者手動按鍵時中止自動帶路
   if ((Math.abs(moveForward) > 0.05 || Math.abs(moveRight) > 0.05) && nav.isAutoWalking()) {
     nav.stopAutoWalk();
+    autoWalkGuard.reset();
   }
 
   const isSprinting = keys.has('ShiftLeft') || keys.has('ShiftRight') || joyState.sprint;
@@ -1493,11 +1557,50 @@ function animate() {
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
     playerYaw += diff * Math.min(1, dt * 12);
+  } else if (navAuto && navAuto.action === 'elevator') {
+    startAutoElevatorRide(navAuto.toFloor);
   } else if (navAuto && navAuto.autoWalk) {
-    const autoSpeed = 6.8;
-    playerPos.x += navAuto.dirX * autoSpeed * dt;
-    playerPos.z += navAuto.dirZ * autoSpeed * dt;
+    const wp = navAuto.waypoint;
+    if (wp && autoWalkGuard.lastWpId !== wp.id) {
+      autoWalkGuard.lastWpId = wp.id;
+      autoWalkGuard.stuckSec = 0;
+    }
+    const autoSpeed = (wp?.tight || activeStairState) ? 4.8 : 6.8;
+    const prevX = playerPos.x;
+    const prevZ = playerPos.z;
+    let stepDirX = navAuto.dirX;
+    let stepDirZ = navAuto.dirZ;
+
+    // 防卡關：若遇到起點附近的車子、長椅或牆角暫時受阻，先側向滑繞，超過 0.85 秒則平順貼近路徑中線！
+    if (autoWalkGuard.stuckSec > 0.35 && autoWalkGuard.stuckSec <= 0.85) {
+      const side = autoWalkGuard.steerSide;
+      stepDirX = navAuto.dirX * 0.45 - navAuto.dirZ * 0.88 * side;
+      stepDirZ = navAuto.dirZ * 0.45 + navAuto.dirX * 0.88 * side;
+      const sl = Math.hypot(stepDirX, stepDirZ) || 1;
+      stepDirX /= sl;
+      stepDirZ /= sl;
+    }
+
+    playerPos.x += stepDirX * autoSpeed * dt;
+    playerPos.z += stepDirZ * autoSpeed * dt;
     resolveCollisions(playerPos);
+
+    const moved = Math.hypot(playerPos.x - prevX, playerPos.z - prevZ);
+    if (dt > 0.001 && moved < autoSpeed * dt * 0.25) {
+      autoWalkGuard.stuckSec += dt;
+      if (autoWalkGuard.stuckSec > 0.85 && wp) {
+        const glideStep = Math.min(autoSpeed * dt, Math.hypot(wp.x - playerPos.x, wp.z - playerPos.z));
+        playerPos.x += navAuto.dirX * glideStep;
+        playerPos.z += navAuto.dirZ * glideStep;
+        if (autoWalkGuard.stuckSec > 1.4) {
+          autoWalkGuard.steerSide *= -1;
+          autoWalkGuard.stuckSec = 0.4;
+        }
+      }
+    } else {
+      autoWalkGuard.stuckSec = Math.max(0, autoWalkGuard.stuckSec - dt * 2.5);
+    }
+
     actualSpeed = autoSpeed;
     const desiredYaw = Math.atan2(-navAuto.dirX, -navAuto.dirZ);
     let diff = desiredYaw - playerYaw;
@@ -1686,7 +1789,8 @@ function animate() {
     !elevRide.wasNearElevator &&
     !gameState.activeModal &&
     !gameState.activeNpc &&
-    !elevRide.closingFloor
+    !elevRide.closingFloor &&
+    !nav.isAutoWalking()
   ) {
     openElevatorPanel();
   }
