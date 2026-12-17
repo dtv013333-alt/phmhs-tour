@@ -1201,8 +1201,9 @@ export const NAV_NODES = [
   // === 下拉選單可見目的地（依使用者指定順序排列）===
   { id: 'guard', name: '警衛室入口（起點）', x: -12, z: 48, floor: 1 },
   { id: 'learning-center', name: '學習中心（資源班）', x: 6.75, z: -30.8, floor: 5, tight: true },
-  { id: 'counseling-office', name: '輔導室', x: -11.5, z: 25.5, floor: 2, tight: true },
+  { id: 'counseling-office', name: '輔導室', x: -11.5, z: 25.5, floor: 2, yHint: 3.7, tight: true },
   { id: 'student-affairs', name: '學務處', x: 22.0, z: 36.6, floor: 1 },
+  { id: 'academic-affairs', name: '教務處', x: -26.8, z: -12.0, floor: 2, yHint: 5.6, tight: true },
   { id: 'library', name: '海洋圖書館前', x: -25.2, z: 38.2, floor: 1 },
   { id: 'jy-pass', name: '敬業樓連通走廊', x: -20.5, z: 29.0, floor: 1 },
   { id: 'plaza-c', name: '中庭梅花廣場', x: 6.0, z: 0.0, floor: 1 },
@@ -1261,9 +1262,23 @@ export const NAV_NODES = [
   { id: 'zj-5f-door-in', name: '學習中心前門入口', x: 7.31, z: -29.1, floor: 5, hidden: true, tight: true },
 
   // 莊敬樓 2F / 3F / 4F 電梯口（供玩家從其他樓層「目前所在位置」自動搭電梯下 1F 或上 5F！）
-  { id: 'zj-2f-elev', name: '莊敬樓2F電梯口', x: -26.5, z: -26.4, floor: 2, hidden: true, tight: true },
+  { id: 'zj-2f-elev', name: '莊敬樓2F電梯口', x: -26.5, z: -26.4, floor: 2, yHint: 3.7, hidden: true, tight: true },
   { id: 'zj-3f-elev', name: '莊敬樓3F電梯口', x: -26.5, z: -26.4, floor: 3, hidden: true, tight: true },
   { id: 'zj-4f-elev', name: '莊敬樓4F電梯口', x: -26.5, z: -26.4, floor: 4, hidden: true, tight: true },
+
+  // 自強樓 1F 中庭樓梯 → 自強 1F 架高走廊 → 室內連通樓梯 → 莊敬 2F → 自強 2F（教務處）↔ 敬業 2F 連通空橋
+  { id: 'zq-1f-nstair-foot', name: '自強中庭樓梯1F起點', x: -21.0, z: -10.5, floor: 1, yHint: 0.0, hidden: true, tight: true },
+  { id: 'zq-1f-corridor-m', name: '自強1F架高走廊中段', x: -26.8, z: -10.5, floor: 1, yHint: 2.4, hidden: true, tight: true },
+  { id: 'zq-1f-corridor-n', name: '自強1F走廊北端入口', x: -26.8, z: -18.9, floor: 1, yHint: 2.4, hidden: true, tight: true },
+  { id: 'zq-1f-stair-w', name: '室內連通梯西側下口', x: -30.88, z: -18.9, floor: 1, yHint: 2.4, hidden: true, tight: true },
+  { id: 'zj-2f-conn-w', name: '莊敬2F連通平台西', x: -30.88, z: -25.4, floor: 2, yHint: 3.7, hidden: true, tight: true },
+  { id: 'zj-2f-conn-e', name: '莊敬2F連通平台東', x: -29.04, z: -25.4, floor: 2, yHint: 3.7, hidden: true, tight: true },
+  { id: 'zq-2f-door-in', name: '自強2F室內梯上口', x: -29.04, z: -19.0, floor: 2, yHint: 5.6, hidden: true, tight: true },
+  { id: 'zq-2f-corridor-n', name: '自強2F走廊北口', x: -26.8, z: -19.0, floor: 2, yHint: 5.6, hidden: true, tight: true },
+  { id: 'zq-2f-hub-e', name: '自強2F走廊南樞紐', x: -26.8, z: 23.4, floor: 2, yHint: 5.6, hidden: true, tight: true },
+  { id: 'zq-2f-hub-w', name: '自強2F空橋西轉角', x: -31.5, z: 23.4, floor: 2, yHint: 5.6, hidden: true, tight: true },
+  { id: 'zq-2f-bridge-w', name: '自強敬業2F空橋西', x: -31.5, z: 25.5, floor: 2, yHint: 5.6, hidden: true, tight: true },
+  { id: 'jy-2f-bridge-e', name: '自強敬業2F空橋東', x: -26.2, z: 25.5, floor: 2, yHint: 3.7, hidden: true, tight: true },
 
   // 新行政大樓穿堂與外圍治平路／民族路大路（避開路燈、照壁、長椅與圍牆）
   { id: 'admin-w', name: '新行政大樓西側', x: 45.2, z: -4.0, floor: 1, hidden: true },
@@ -1314,9 +1329,27 @@ export const NAV_EDGES = [
   ['plaza-w-mid', 'plaza-c'],
   ['plaza-w-mid', 'zq-pass'],
   ['plaza-w-mid', 'plaza-nw'],
+  ['plaza-w-mid', 'zq-1f-nstair-foot'],
+  ['plaza-nw', 'zq-1f-nstair-foot'],
   ['plaza-nw', 'zj-elev-gap-s'],
   ['zj-elev-gap-s', 'zj-elev-gap-n'],
   ['zj-elev-gap-n', 'zj-w'],
+
+  // 3b. 自強樓 1F 中庭樓梯 ↔ 自強 1F 架高走廊 ↔ 室內連通樓梯 ↔ 莊敬 2F ↔ 自強 2F 教務處 ↔ 敬業 2F 空橋（輔導室）
+  ['zq-1f-nstair-foot', 'zq-1f-corridor-m'],
+  ['zq-1f-corridor-m', 'zq-1f-corridor-n'],
+  ['zq-1f-corridor-n', 'zq-1f-stair-w'],
+  ['zq-1f-stair-w', 'zj-2f-conn-w'],
+  ['zj-2f-conn-w', 'zj-2f-conn-e'],
+  ['zj-2f-elev', 'zj-2f-conn-e'],
+  ['zj-2f-conn-e', 'zq-2f-door-in'],
+  ['zq-2f-door-in', 'zq-2f-corridor-n'],
+  ['zq-2f-corridor-n', 'academic-affairs'],
+  ['academic-affairs', 'zq-2f-hub-e'],
+  ['zq-2f-hub-e', 'zq-2f-hub-w'],
+  ['zq-2f-hub-w', 'zq-2f-bridge-w'],
+  ['zq-2f-bridge-w', 'jy-2f-bridge-e'],
+  ['jy-2f-bridge-e', 'counseling-office'],
 
   // 4. 莊敬樓電梯前 ↔ 戶外斜坡 ↔ 弧形樓梯 ↔ 臨海操場 ↔ 汽車大樓
   ['zj-w', 'zj-pass-entry'],

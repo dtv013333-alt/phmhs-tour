@@ -1,5 +1,22 @@
 import { LANDMARKS } from './campusData.js';
 
+// 地圖快捷傳送點（可跨樓層一鍵直達指定教室門口！）
+const MAP_FLOOR_PINS = [
+  {
+    id: 'learning-center-5f',
+    name: '學習中心（資源班）門口',
+    tag: '5F 學習中心(資源班)',
+    mapX: -2.0,
+    mapZ: -33.0,
+    tagX: -5.5,
+    tagZ: -40.8,
+    teleportX: 7.34,
+    teleportZ: -26.4,
+    floor: 5,
+    yaw: 0
+  }
+];
+
 // 將 3D 世界座標映射到地圖畫布座標（四邊保留留白，確保相對論公園與海堤皆完整顯示）
 const MAP_BOUNDS = {
   minX: -108,
@@ -115,7 +132,7 @@ function drawCampusSchematic(ctx, w, h, detailed = false, visitedSet = new Set()
 
   // 8. 主要校舍方塊
   const blocks = [
-    { x: -28, z: -38, w: 70, d: 10, c: '#94a3b8', label: '莊敬樓' },
+    { x: -28, z: -38, w: 70, d: 10, c: '#94a3b8', label: '莊敬樓', labelX: 28 },
     { x: -39, z: -24.5, w: 11, d: 46.5, c: '#94a3b8', label: '自強樓' },
     { x: -35.2, z: 22.0, w: 9.0, d: 5.2, c: '#0284c7', label: '' }, // 自強 2F↔敬業 2F 連通管道
     { x: -35.2, z: 24.8, w: 3.4, d: 7.4, c: '#0369a1', label: '' }, // 自強 2F↗圖書館 3F 斜向樓梯管道
@@ -151,7 +168,7 @@ function drawCampusSchematic(ctx, w, h, detailed = false, visitedSet = new Set()
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       const lines = b.label.split('\n');
-      const cx = sx(b.x + b.w / 2);
+      const cx = sx(b.labelX ?? (b.x + b.w / 2));
       const cy = sy(b.z + b.d / 2);
       lines.forEach((line, i) => {
         ctx.fillText(line, cx, cy + (i - (lines.length - 1) / 2) * 12);
@@ -188,6 +205,21 @@ function drawCampusSchematic(ctx, w, h, detailed = false, visitedSet = new Set()
     }
   }
 
+  // 10b. 跨樓層快捷傳送點（5F 學習中心／資源班：紫色亮點，點擊直達 5F 資源班門口！）
+  for (const pin of MAP_FLOOR_PINS) {
+    const px = sx(pin.mapX);
+    const py = sy(pin.mapZ);
+    ctx.beginPath();
+    ctx.arc(px, py, detailed ? 5.6 : 2.8, 0, Math.PI * 2);
+    ctx.fillStyle = '#9333ea';
+    ctx.fill();
+    if (detailed) {
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+  }
+
   // 11. 關鍵標註（警衛室、校門、治平路、相對論公園）
   function drawTag(text, x, z, bg = '#9a3412') {
     const px = sx(x);
@@ -209,6 +241,9 @@ function drawCampusSchematic(ctx, w, h, detailed = false, visitedSet = new Set()
   drawTag('校門', 76, -4, '#9a3412');
   if (detailed) {
     drawTag('電梯', -26.5, -22.7, '#0284c7');
+    for (const pin of MAP_FLOOR_PINS) {
+      drawTag(pin.tag, pin.tagX, pin.tagZ, '#7e22ce');
+    }
     drawTag('治平路', 15, 55, '#475569');
     drawTag('民族路', 86, 26, '#475569');
     drawTag('相對論公園', 66, 68, '#15803d');
@@ -280,6 +315,16 @@ export function createMinimapSystem(miniCanvas, fullCanvas, onTeleport) {
       const wx = MAP_BOUNDS.minX + nx * (MAP_BOUNDS.maxX - MAP_BOUNDS.minX);
       const wz = MAP_BOUNDS.minZ + nz * (MAP_BOUNDS.maxZ - MAP_BOUNDS.minZ);
 
+      // 先優先比對跨樓層快捷傳送點（例如 5F 學習中心／資源班圓點與標籤）
+      for (const pin of MAP_FLOOR_PINS) {
+        const dPin = Math.hypot(pin.mapX - wx, pin.mapZ - wz);
+        const onTag = Math.abs(wx - pin.tagX) <= 18 && Math.abs(wz - pin.tagZ) <= 5.5;
+        if (dPin <= 11 || onTag) {
+          onTeleport(pin.teleportX, pin.teleportZ, pin.name, pin.floor, pin.yaw);
+          return;
+        }
+      }
+
       // 找到最近的景點
       let best = null;
       let bestDist = 18;
@@ -291,7 +336,7 @@ export function createMinimapSystem(miniCanvas, fullCanvas, onTeleport) {
         }
       }
       if (best) {
-        onTeleport(best.x, best.z, best.name);
+        onTeleport(best.x, best.z, best.name, 1, 0);
       }
     });
   }

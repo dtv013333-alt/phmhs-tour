@@ -187,8 +187,9 @@ rebuildPlayerCharacter();
 // =========================================================================
 const minimapCanvas = document.getElementById('minimap-canvas');
 const fullmapCanvas = document.getElementById('fullmap-canvas');
-const minimap = createMinimapSystem(minimapCanvas, fullmapCanvas, (tx, tz, name) => {
-  teleportTo(tx, tz, 0, `已傳送至「${name}」`);
+const minimap = createMinimapSystem(minimapCanvas, fullmapCanvas, (tx, tz, name, floor = 1, yaw = 0) => {
+  const floorTag = floor > 1 ? `（${floor}F）` : '';
+  teleportTo(tx, tz, yaw, `已傳送至「${name}」${floorTag}`, floor);
   closeAllModals();
 });
 
