@@ -1465,12 +1465,19 @@ function animate() {
   weather.update(dt, elapsed, gameState.started ? playerPos : new THREE.Vector3(0, 0, 0));
   campus.updateCampusAnimations(elapsed, dt, weather.state, weather.state.nightFactor);
 
-  // 下雨時戶外玩家與戶外 NPC 自動撐開雨傘（5F 室內教室、樓梯間、2F 連通梯與自強 1F 走廊遮簷下不撐傘！）
+  // 下雨時僅於戶外無遮蔽區域自動撐傘；凡進入任何室內教室、電梯、樓梯間、穿堂、走廊或雨遮下皆自動收傘！
   const isRaining = weather.state.mode === 'rainy';
-  const playerIndoors = (Boolean(activeStairState) && !(activeStairState.type === 'zq-1f' && activeStairState.onStair)) || (playerFloor === 5 && playerPos.z < -28.0);
-  if (playerChar) playerChar.setUmbrella(isRaining && !playerIndoors);
+  const underRoofNow = weather.isUnderRoof(playerPos.x, playerPos.y + 1.0, playerPos.z);
+  const playerIn5FRoom = playerFloor === 5 && playerPos.z < -28.0;
+  const playerSheltered =
+    underRoofNow ||
+    elevRide.active ||
+    (Boolean(activeStairState) && !(activeStairState.type === 'zq-1f' && activeStairState.onStair)) ||
+    playerIn5FRoom;
+  if (playerChar) playerChar.setUmbrella(isRaining && !playerSheltered);
   for (const ent of npcEntities) {
-    ent.char.setUmbrella(isRaining && !ent.data.indoor);
+    const npcUnderRoof = weather.isUnderRoof(ent.char.root.position.x, ent.char.root.position.y + 1.0, ent.char.root.position.z);
+    ent.char.setUmbrella(isRaining && !ent.data.indoor && !npcUnderRoof);
     // NPC 待機微動；若正在對話則面向玩家
     if (gameState.activeNpc === ent) {
       const targetYaw = Math.atan2(playerPos.x - ent.data.x, playerPos.z - ent.data.z) + Math.PI;
@@ -1827,7 +1834,7 @@ function animate() {
     let closestNpcDist = playerFloor === 5 ? 3.2 : 4.6;
     for (const ent of npcEntities) {
       if ((ent.data.floor || 1) !== playerFloor) continue;
-      if (ent.data.indoor && !playerIndoors) continue;
+      if (ent.data.indoor && !playerIn5FRoom) continue;
       const d = Math.hypot(playerPos.x - ent.data.x, playerPos.z - ent.data.z);
       if (d < closestNpcDist) {
         closestNpcDist = d;

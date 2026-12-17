@@ -564,6 +564,7 @@ export function createWeatherSystem(scene) {
     setTimeSetting,
     cycleTime,
     getSummary,
+    isUnderRoof,
     update
   };
 }
