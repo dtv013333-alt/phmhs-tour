@@ -83,11 +83,11 @@ export const ELEVATOR_CONFIG = {
   padRadius: 1.0,
   floorHeights: { 1: 0, 2: 3.7, 3: 7.4, 4: 11.1, 5: 14.8 },
   floorMeta: [
-    { floor: 5, label: '5F', desc: '網路控制室・學習中心・電腦教室 ★推薦' },
+    { floor: 5, label: '5F', desc: '網路控制室・學習中心・電腦教室 ★推薦樓層' },
     { floor: 4, label: '4F', desc: '養三・餐飲管理科・電三・資三' },
     { floor: 3, label: '3F', desc: '特學教室・水產食品科・電二・資二' },
     { floor: 2, label: '2F', desc: '數字中心・輪機科・電一・資一' },
-    { floor: 1, label: '1F', desc: '男女廁所・社團教室・員生社・中庭大梅花廣場' }
+    { floor: 1, label: '1F', desc: '社團教室・員生社' }
   ],
   // 1F 與 2F~5F 步出電梯點（跨過圓圈一步面向北，1F 正對男女廁所、5F 正對網路控制室！）
   entry1F: { x: -26.5, z: -26.85, yaw: 0 },

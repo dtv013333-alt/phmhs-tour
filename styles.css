@@ -37,6 +37,7 @@ html, body {
   display: block;
   width: 100%;
   height: 100%;
+  touch-action: none;
 }
 
 .hidden {
@@ -47,16 +48,24 @@ html, body {
 .overlay-screen {
   position: fixed;
   inset: 0;
+  height: 100dvh;
   z-index: 50;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 20px 28px 34px;
+  gap: 16px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+  padding: 20px 28px calc(34px + env(safe-area-inset-bottom, 0px));
   background: linear-gradient(110deg, rgba(8, 22, 42, 0.82) 0%, rgba(12, 32, 58, 0.56) 52%, rgba(8, 22, 42, 0.25) 100%);
   pointer-events: auto;
 }
 
 .landing-topbar {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -112,7 +121,7 @@ html, body {
 }
 
 .landing-hero {
-  flex: 1;
+  flex: 1 0 auto;
   display: flex;
   align-items: center;
 }
@@ -312,7 +321,59 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
   margin-bottom: 4px;
+}
+
+.hud-title-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.hud-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #f8fafc;
+  border-radius: 8px;
+  padding: 3px 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  line-height: 1.25;
+}
+
+.hud-mini-btn:hover {
+  background: rgba(56, 189, 248, 0.28);
+}
+
+/* 展開狀態下隱藏精簡列專用選單按鈕（下方已有完整按鈕列）；收合狀態下只留標題＋選單＋展開鈕 */
+.hud-topleft:not(.hud-collapsed) #hud-btn-menu-compact {
+  display: none;
+}
+
+.hud-topleft.hud-collapsed {
+  width: auto;
+  max-width: calc(100vw - 126px);
+  padding: 7px 10px;
+  border-radius: 14px;
+}
+
+.hud-topleft.hud-collapsed .hud-title-row {
+  margin-bottom: 0;
+}
+
+.hud-topleft.hud-collapsed .hud-title {
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+
+.hud-topleft.hud-collapsed .hud-chip,
+.hud-topleft.hud-collapsed .hud-collapsible-body {
+  display: none;
 }
 
 .hud-title {
@@ -578,6 +639,7 @@ html, body {
   grid-template-columns: repeat(2, 64px);
   gap: 10px;
   pointer-events: auto;
+  touch-action: manipulation;
 }
 
 .tbtn {
@@ -613,7 +675,11 @@ html, body {
   width: 100%;
   max-width: 560px;
   max-height: 88vh;
+  max-height: 88dvh;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
   background: var(--bg-glass-strong);
   border: 1px solid rgba(148, 163, 184, 0.32);
   border-radius: 22px;
@@ -1315,15 +1381,79 @@ html, body {
   }
 }
 
-@media (max-width: 760px) {
-  .overlay-screen { padding: 14px; }
-  .hero-card { padding: 20px; }
-  .hero-title { font-size: 28px; }
-  .setup-grid { grid-template-columns: 1fr; }
-  .hud-topleft { width: 230px; padding: 11px; }
-  .minimap-frame { width: 132px; height: 132px; }
+@media (max-width: 760px), (max-height: 500px) {
+  .overlay-screen {
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 12px 12px calc(40px + env(safe-area-inset-bottom, 0px));
+  }
+  .landing-hero {
+    flex: 0 0 auto;
+    align-items: flex-start;
+    width: 100%;
+  }
+  .hero-card { width: 100%; padding: 16px; border-radius: 18px; }
+  .hero-title { font-size: 24px; }
+  .hero-desc { font-size: 13px; margin-bottom: 12px; }
+  .feature-tags { margin-bottom: 12px; gap: 6px; }
+  .feature-tags span { font-size: 11px; padding: 4px 8px; }
+  .setup-grid { grid-template-columns: 1fr; gap: 10px; margin-bottom: 14px; }
+
+  .hud-topleft {
+    top: 10px;
+    left: 10px;
+    width: min(236px, calc(100vw - 110px));
+    padding: 9px 11px;
+    border-radius: 14px;
+  }
+  .hud-topleft.hud-collapsed {
+    top: 10px;
+    left: 10px;
+    padding: 6px 9px;
+    max-width: calc(100vw - 108px);
+  }
+  .hud-title { font-size: 14px; }
+  .hud-sub { font-size: 11px; margin-bottom: 4px; }
+  .hud-stats-row { font-size: 11px; margin-bottom: 4px; }
+  .hud-weather-line { font-size: 11px; padding: 4px 7px; margin-bottom: 7px; }
+  .hud-quick-btns button { padding: 5px 3px; font-size: 11px; }
+
+  .hud-topright { top: 10px; right: 10px; }
+  .minimap-frame { width: 84px; height: 84px; border-radius: 14px; border-width: 2px; }
+  .minimap-hint { font-size: 9px; padding: 1px 4px; bottom: 3px; left: 4px; }
+
+  .joystick-zone { bottom: 12px; left: 12px; width: 100px; height: 108px; }
+  .joystick-base { width: 92px; height: 92px; }
+  .joystick-knob { width: 38px; height: 38px; margin: -19px 0 0 -19px; }
+  .joystick-hint { font-size: 10px; margin-top: 3px; }
+  .touch-actions { bottom: 14px; right: 12px; grid-template-columns: repeat(2, 52px); gap: 8px; }
+  .tbtn { width: 52px; height: 52px; font-size: 12px; }
+
+  .interact-prompt { bottom: 126px; max-width: calc(100vw - 24px); }
+  .prompt-pill { padding: 8px 13px; font-size: 13px; }
+  .toast-box { top: 54px; max-width: calc(100vw - 24px); font-size: 12px; padding: 7px 14px; text-align: center; }
+
+  .modal-backdrop { padding: 10px; }
+  .modal-backdrop.cabin-mode { justify-content: center; padding: 10px; }
+  .modal-card { max-height: 86dvh; padding: 15px 16px; border-radius: 18px; }
+  .modal-header { margin-bottom: 11px; }
+  .modal-header h2 { font-size: 17.5px; }
+  .menu-grid { grid-template-columns: repeat(2, 1fr); gap: 7px; margin-bottom: 12px; }
+  .menu-btn { padding: 9px 10px; font-size: 12px; border-radius: 10px; }
+  .menu-btn.primary { grid-column: span 2; }
+  .menu-section { margin-top: 10px; padding-top: 10px; }
+  .pill-selector { gap: 6px; }
+  .pill-selector button { padding: 6px 10px; font-size: 11.5px; }
   .search-bar-row { grid-template-columns: 1fr; }
-  .menu-grid { grid-template-columns: 1fr; }
-  .menu-btn.primary { grid-column: span 1; }
-  .keybar { display: none; }
+  .elev-floor-btn { padding: 8px 11px; gap: 10px; }
+  .elev-circle { width: 34px; height: 34px; font-size: 13px; }
+  .elev-desc { font-size: 12.5px; }
+  .npc-dialog-bar { bottom: 128px; width: calc(100vw - 20px); }
+}
+
+@media (max-height: 500px) {
+  .joystick-hint { display: none; }
+  .joystick-zone { height: 94px; }
+  .minimap-frame { width: 76px; height: 76px; }
+  .interact-prompt { bottom: 14px; }
 }

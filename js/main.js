@@ -89,13 +89,25 @@ const npcEntities = NPCS.map(data => {
 });
 
 // =========================================================================
-// 3. 玩家角色與狀態
+// 3. 玩家角色與狀態（手機／平板自動預設觸控搖桿，電腦自動預設鍵盤操控）
 // =========================================================================
+function detectTouchDevice() {
+  const ua = navigator.userAgent || '';
+  const isMobileOrTabletUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|Tablet/i.test(ua);
+  const isIPadOS = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+  const hasCoarsePrimary = Boolean(
+    window.matchMedia?.('(pointer: coarse)')?.matches &&
+    !window.matchMedia?.('(pointer: fine)')?.matches
+  );
+  return isMobileOrTabletUA || isIPadOS || hasCoarsePrimary;
+}
+
 const gameState = {
   started: false,
   gender: 'female',
   viewMode: 'third', // 'third' | 'first'
-  touchMode: ('ontouchstart' in window) && window.innerWidth < 900,
+  touchMode: detectTouchDevice(),
+  hudCollapsed: window.innerWidth <= 760 || window.innerHeight <= 500,
   activeModal: null,
   activeNpc: null,
   npcLineIndex: 0,
@@ -184,6 +196,8 @@ const minimap = createMinimapSystem(minimapCanvas, fullmapCanvas, (tx, tz, name)
 // =========================================================================
 const elLanding = document.getElementById('landing-overlay');
 const elHud = document.getElementById('hud');
+const elHudTopLeft = document.getElementById('hud-topleft');
+const elHudCollapseBtn = document.getElementById('hud-btn-collapse');
 const elLandingWeather = document.getElementById('landing-weather-pill');
 const elHudWeather = document.getElementById('hud-weather-line');
 const elMenuWeather = document.getElementById('menu-weather-kicker');
@@ -238,6 +252,14 @@ function updateTouchUI() {
   elTouchControls.classList.toggle('hidden', !gameState.touchMode);
   elKeybar.classList.toggle('hidden', gameState.touchMode);
 }
+
+function updateHudCollapseUI() {
+  if (!elHudTopLeft || !elHudCollapseBtn) return;
+  elHudTopLeft.classList.toggle('hud-collapsed', gameState.hudCollapsed);
+  elHudCollapseBtn.textContent = gameState.hudCollapsed ? '▾ 資訊' : '▴';
+  elHudCollapseBtn.setAttribute('aria-expanded', String(!gameState.hudCollapsed));
+}
+updateHudCollapseUI();
 
 // 取得澎湖馬公即時天氣（每 10 分鐘自動更新一次）
 weather.fetchLiveWeather(() => updateWeatherUI());
@@ -319,8 +341,14 @@ document.getElementById('btn-start-game').addEventListener('click', () => {
   audio.init();
   updateViewUI();
   updateTouchUI();
+  updateHudCollapseUI();
   updateWeatherUI();
-  showToast('已從治平路警衛室出發！用 WASD 移動、拖曳畫面環視校園', 3600);
+  showToast(
+    gameState.touchMode
+      ? '已從治平路警衛室出發！用左下搖桿移動、拖曳畫面環視校園'
+      : '已從治平路警衛室出發！用 WASD 移動、拖曳畫面環視校園',
+    3600
+  );
 });
 
 document.getElementById('btn-fullscreen').addEventListener('click', () => {
@@ -482,6 +510,7 @@ document.getElementById('npc-close-btn').addEventListener('click', () => {
 });
 
 const elElevModal = document.getElementById('modal-elevator');
+const elElevKicker = document.getElementById('elev-modal-kicker');
 const elElevTitle = document.getElementById('elev-modal-title');
 const elElevStepAsk = document.getElementById('elev-step-ask');
 const elElevStepCall = document.getElementById('elev-step-call');
@@ -494,6 +523,10 @@ function setElevatorStepUI(step) {
   elElevStepCall.classList.toggle('hidden', step !== 'call');
   elElevStepCabin.classList.toggle('hidden', step !== 'cabin');
   elElevModal.classList.toggle('cabin-mode', step === 'cabin');
+  if (elElevKicker) {
+    elElevKicker.classList.toggle('hidden', step === 'ask');
+    elElevKicker.textContent = '莊敬樓電梯';
+  }
 }
 
 // 階段一：抵達電梯門口，詢問是否搭乘電梯
@@ -502,7 +535,7 @@ function openElevatorPanel() {
   elevRide.wasNearElevator = true;
   elElevTitle.textContent = '🛗 要搭乘電梯嗎？';
   document.getElementById('elev-ask-desc').textContent =
-    `您已抵達莊敬・自強連通電梯門口（目前位於 ${playerFloor}F），請問要搭乘電梯嗎？`;
+    `您已抵達莊敬樓電梯門口（目前位於 ${playerFloor}F），請問要搭乘電梯嗎？`;
   setElevatorStepUI('ask');
   openModal('elevator');
 }
@@ -540,7 +573,7 @@ function callElevatorAndBoard(dir) {
 // 階段三：走進電梯車廂內，跳出右側車廂樓層按鈕面板
 function openElevatorCabinStep() {
   elElevRideHud.classList.add('hidden');
-  elElevTitle.textContent = '🛗 請按欲前往的樓層';
+  elElevTitle.textContent = '🛗 請按樓層';
   document.getElementById('elev-current-label').textContent = `${playerFloor}F`;
   document.getElementById('elev-dir-badge').textContent =
     elevRide.callDir === 'up' ? '▲ 準備上樓' : '▼ 準備下樓';
@@ -785,6 +818,22 @@ function teleportTo(x, z, yaw = 0, toastMsg = null, targetFloor = 1) {
 document.getElementById('btn-interact-action').addEventListener('click', triggerInteract);
 document.getElementById('minimap-click-area').addEventListener('click', () => openModal('map'));
 document.getElementById('hud-btn-menu').addEventListener('click', () => openModal('menu'));
+document.getElementById('hud-btn-menu-compact')?.addEventListener('click', () => openModal('menu'));
+elHudCollapseBtn?.addEventListener('click', () => {
+  gameState.hudCollapsed = !gameState.hudCollapsed;
+  updateHudCollapseUI();
+});
+// 點擊彈窗外圍遮罩即可關閉（電梯車廂模式則平順走出電梯）
+Object.values(modals).forEach(backdrop => {
+  backdrop?.addEventListener('click', (e) => {
+    if (e.target !== backdrop) return;
+    if (backdrop === elElevModal && elevRide.active && elevRide.phase === 'inside_panel') {
+      exitElevatorSameFloor();
+    } else {
+      closeAllModals();
+    }
+  });
+});
 document.getElementById('hud-btn-weather').addEventListener('click', () => {
   const s = weather.cycleWeather();
   updateWeatherUI();
@@ -947,8 +996,9 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyT') handleAction('weather');
 });
 
-// 滑鼠拖曳環視（同時支援滾輪縮放第三人稱距離，以及直接點選 3D 隱藏禮物盒 🎁）
+// 滑鼠／觸控拖曳環視（支援雙指同時「左手搖桿＋右手轉視角」、滾輪縮放與直接點選 3D 隱藏禮物盒 🎁）
 let isDragging = false;
+let lookPointerId = null;
 let pointerDownOnCanvas = false;
 let pointerDownX = 0;
 let pointerDownY = 0;
@@ -957,8 +1007,10 @@ let lastPointerY = 0;
 
 renderer.domElement.addEventListener('pointerdown', (e) => {
   if (!gameState.started || gameState.activeModal) return;
+  if (isDragging && lookPointerId !== null && lookPointerId !== e.pointerId) return;
   audio.init();
   isDragging = true;
+  lookPointerId = e.pointerId;
   pointerDownOnCanvas = true;
   pointerDownX = e.clientX;
   pointerDownY = e.clientY;
@@ -980,6 +1032,7 @@ window.addEventListener('pointermove', (e) => {
     }
     return;
   }
+  if (lookPointerId !== null && e.pointerId !== lookPointerId) return;
   const dx = e.clientX - lastPointerX;
   const dy = e.clientY - lastPointerY;
   lastPointerX = e.clientX;
@@ -988,14 +1041,17 @@ window.addEventListener('pointermove', (e) => {
   cameraPitch = Math.max(-0.95, Math.min(0.65, cameraPitch - dy * 0.0045));
 });
 
-window.addEventListener('pointerup', (e) => {
+function finishCanvasPointer(e, allowClick) {
+  if (lookPointerId !== null && e.pointerId !== lookPointerId) return;
   const wasCanvasClick =
+    allowClick &&
     pointerDownOnCanvas &&
     gameState.started &&
     !gameState.activeModal &&
     !elevRide.active &&
-    Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY) < 7;
+    Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY) < 9;
   isDragging = false;
+  lookPointerId = null;
   pointerDownOnCanvas = false;
   if (wasCanvasClick) {
     const clickedGift = pickReachableGift(e.clientX, e.clientY);
@@ -1003,7 +1059,10 @@ window.addEventListener('pointerup', (e) => {
       openGiftSurprise(clickedGift);
     }
   }
-});
+}
+
+window.addEventListener('pointerup', (e) => finishCanvasPointer(e, true));
+window.addEventListener('pointercancel', (e) => finishCanvasPointer(e, false));
 
 renderer.domElement.addEventListener('wheel', (e) => {
   if (!gameState.started || gameState.activeModal || gameState.viewMode !== 'third') return;
@@ -1011,23 +1070,18 @@ renderer.domElement.addEventListener('wheel', (e) => {
 }, { passive: true });
 
 // 觸控虛擬搖桿與動作按鈕
-const joyState = { active: false, x: 0, y: 0, sprint: false };
+const joyState = { active: false, pointerId: null, x: 0, y: 0, sprint: false };
 const joyZone = document.getElementById('touch-joystick-zone');
+const joyBase = joyZone.querySelector('.joystick-base');
 const joyKnob = document.getElementById('joystick-knob');
 
-joyZone.addEventListener('pointerdown', (e) => {
-  e.stopPropagation();
-  joyState.active = true;
-  joyZone.setPointerCapture(e.pointerId);
-});
-joyZone.addEventListener('pointermove', (e) => {
-  if (!joyState.active) return;
-  const rect = joyZone.getBoundingClientRect();
+function updateJoystickFromClient(clientX, clientY) {
+  const rect = (joyBase || joyZone).getBoundingClientRect();
   const cx = rect.left + rect.width / 2;
-  const cy = rect.top + 58;
-  const maxR = 42;
-  let dx = e.clientX - cx;
-  let dy = e.clientY - cy;
+  const cy = rect.top + rect.height / 2;
+  const maxR = Math.max(28, rect.width * 0.36);
+  let dx = clientX - cx;
+  let dy = clientY - cy;
   const dist = Math.hypot(dx, dy);
   if (dist > maxR) {
     dx = (dx / dist) * maxR;
@@ -1036,9 +1090,24 @@ joyZone.addEventListener('pointermove', (e) => {
   joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
   joyState.x = dx / maxR;
   joyState.y = dy / maxR;
+}
+
+joyZone.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  audio.init();
+  joyState.active = true;
+  joyState.pointerId = e.pointerId;
+  joyZone.setPointerCapture(e.pointerId);
+  updateJoystickFromClient(e.clientX, e.clientY);
 });
-function resetJoystick() {
+joyZone.addEventListener('pointermove', (e) => {
+  if (!joyState.active || (joyState.pointerId !== null && e.pointerId !== joyState.pointerId)) return;
+  updateJoystickFromClient(e.clientX, e.clientY);
+});
+function resetJoystick(e) {
+  if (e && joyState.pointerId !== null && e.pointerId !== joyState.pointerId) return;
   joyState.active = false;
+  joyState.pointerId = null;
   joyState.x = 0;
   joyState.y = 0;
   joyKnob.style.transform = 'translate(0px, 0px)';
@@ -1721,8 +1790,8 @@ function animate() {
   if (nearbyTarget && !gameState.activeModal && !gameState.activeNpc) {
     if (nearbyTarget.type === 'elevator') {
       elInteractText.textContent = playerFloor === 1
-        ? '搭乘莊敬・自強連通電梯（可直上 5F！）'
-        : `搭乘電梯下樓或切換樓層（目前 ${playerFloor}F）`;
+        ? '搭乘莊敬樓電梯（可直上 5F！）'
+        : `搭乘莊敬樓電梯（目前 ${playerFloor}F）`;
     } else if (nearbyTarget.type === 'zj-stair') {
       const sw = nearbyTarget.data;
       elInteractText.textContent = `走莊敬樓「${sw.label}（${sw.shortTag}${playerFloor}）」上下樓層（1F~5F）`;

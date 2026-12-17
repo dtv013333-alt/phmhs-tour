@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>澎水・藍海校園｜國立澎湖高級海事水產職業學校 3D 校園漫遊</title>
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=20261217b" />
   <script type="importmap">
     {
       "imports": {
@@ -90,22 +90,28 @@
 
   <!-- ========== 遊戲中 HUD ========== -->
   <div id="hud" class="hidden">
-    <!-- 左上角資訊卡 -->
-    <div class="hud-topleft">
+    <!-- 左上角資訊卡（手機版預設精簡收合，避免遮蔽畫面，可隨時點選展開） -->
+    <div id="hud-topleft" class="hud-topleft">
       <div class="hud-title-row">
         <span class="hud-title">澎水・藍海校園</span>
-        <span id="hud-view-badge" class="hud-chip">第三人稱</span>
+        <div class="hud-title-actions">
+          <span id="hud-view-badge" class="hud-chip">第三人稱</span>
+          <button id="hud-btn-menu-compact" class="hud-mini-btn" title="開啟選單">☰ 選單</button>
+          <button id="hud-btn-collapse" class="hud-mini-btn" title="展開／收合資訊面板" aria-expanded="true">▴</button>
+        </div>
       </div>
-      <div id="hud-location" class="hud-sub">目前位置：治平路警衛室入口</div>
-      <div class="hud-stats-row">
-        <span>🐾 校園足跡 <strong id="hud-footprint">0 / 18</strong></span>
-        <span id="hud-nav-status" class="hud-nav-tag hidden">🧭 導航中</span>
-      </div>
-      <div id="hud-weather-line" class="hud-weather-line">🌤️ 馬公即時 24°C・藍天白雲</div>
-      <div class="hud-quick-btns">
-        <button id="hud-btn-weather" title="切換天氣 (T)">☁️ 切換天氣</button>
-        <button id="hud-btn-time" title="切換時間 (L)">🕒 切換時間</button>
-        <button id="hud-btn-menu" title="主選單 (Esc)">☰ 選單</button>
+      <div class="hud-collapsible-body">
+        <div id="hud-location" class="hud-sub">目前位置：治平路警衛室入口</div>
+        <div class="hud-stats-row">
+          <span>🐾 校園足跡 <strong id="hud-footprint">0 / 18</strong></span>
+          <span id="hud-nav-status" class="hud-nav-tag hidden">🧭 導航中</span>
+        </div>
+        <div id="hud-weather-line" class="hud-weather-line">🌤️ 馬公即時 24°C・藍天白雲</div>
+        <div class="hud-quick-btns">
+          <button id="hud-btn-weather" title="切換天氣 (T)">☁️ 切換天氣</button>
+          <button id="hud-btn-time" title="切換時間 (L)">🕒 切換時間</button>
+          <button id="hud-btn-menu" title="主選單 (Esc)">☰ 選單</button>
+        </div>
       </div>
     </div>
 
@@ -370,12 +376,12 @@
     </div>
   </div>
 
-  <!-- 8. 莊敬・自強連通電梯互動介面（三段式臨場體驗：詢問搭乘 → 外呼上下按鈕 → 進電梯按樓層） -->
+  <!-- 8. 莊敬樓電梯互動介面（三段式臨場體驗：詢問搭乘 → 外呼上下按鈕 → 進電梯按樓層） -->
   <div id="modal-elevator" class="modal-backdrop hidden">
     <div id="elev-modal-card" class="modal-card modal-elevator-card">
       <div class="modal-header">
         <div>
-          <div id="elev-modal-kicker" class="modal-kicker">莊敬樓 × 自強樓 室內連通電梯</div>
+          <div id="elev-modal-kicker" class="modal-kicker">莊敬樓電梯</div>
           <h2 id="elev-modal-title">🛗 要搭乘電梯嗎？</h2>
         </div>
         <button id="elev-close-btn" class="modal-close">✕</button>
@@ -383,7 +389,7 @@
 
       <!-- 階段一：抵達電梯口詢問是否搭乘 -->
       <div id="elev-step-ask" class="elev-step">
-        <p id="elev-ask-desc" class="elev-ask-desc">您已抵達莊敬・自強連通電梯門口（目前位於 1F），是否要呼叫並搭乘電梯？</p>
+        <p id="elev-ask-desc" class="elev-ask-desc">您已抵達莊敬樓電梯門口（目前位於 1F），請問要搭乘電梯嗎？</p>
         <div class="elev-ask-actions">
           <button id="btn-elev-yes" class="btn-primary">🛗 要，搭乘電梯</button>
           <button id="btn-elev-no" class="btn-ghost">先不用</button>
@@ -411,7 +417,7 @@
       <!-- 階段三：走進電梯車廂內按樓層（懸浮於畫面右側，清楚看見車廂內畫面！） -->
       <div id="elev-step-cabin" class="elev-step hidden">
         <div class="elev-status-bar">
-          <span>車廂內目前：<strong id="elev-current-label">1F</strong></span>
+          <span>目前樓層：<strong id="elev-current-label">1F</strong></span>
           <span id="elev-dir-badge" class="elev-tip">▲ 上樓方向</span>
         </div>
         <div id="elev-floor-buttons" class="elev-floor-list"></div>
@@ -456,6 +462,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/main.js?v=20261216e"></script>
+  <script type="module" src="./js/main.js?v=20261217b"></script>
 </body>
 </html>
