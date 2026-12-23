@@ -2033,6 +2033,149 @@ export function buildCampus(scene) {
     // 5. 【西側寬敞教學區（x ∈ [-8.0, -2.6]）】後門北側「臺灣百岳書櫃」＋「U 型開口朝西上課桌」＋「西北雙螢幕電腦桌」（實景照 6！）
     const swBookcase = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.92, 0.42), resDarkWoodMat);
     swBookcase.position.set(-6.96, fy + 1.01, -29.82);
+
+    // 5-mystery. 【隱藏神秘問號盒 ❓】藏於後門旁深棕書櫃頂部西側（紅圈位置），未找到前蓋著，點選後打開並彈出恭喜驚喜！
+    {
+      const qCanvas = document.createElement('canvas');
+      qCanvas.width = 256;
+      qCanvas.height = 256;
+      const qCtx = qCanvas.getContext('2d');
+      const grad = qCtx.createLinearGradient(0, 0, 256, 256);
+      grad.addColorStop(0, '#fde047');
+      grad.addColorStop(0.55, '#facc15');
+      grad.addColorStop(1, '#f59e0b');
+      qCtx.fillStyle = grad;
+      qCtx.fillRect(0, 0, 256, 256);
+      // 柔和立體邊框
+      qCtx.strokeStyle = '#d97706';
+      qCtx.lineWidth = 14;
+      qCtx.strokeRect(7, 7, 242, 242);
+      qCtx.strokeStyle = '#fef08a';
+      qCtx.lineWidth = 6;
+      qCtx.strokeRect(18, 18, 220, 220);
+      // 四角經典圓形鉚釘凹點
+      for (const [rx, ry] of [[42, 42], [214, 42], [42, 214], [214, 214]]) {
+        qCtx.beginPath();
+        qCtx.arc(rx, ry, 11, 0, Math.PI * 2);
+        qCtx.fillStyle = '#d97706';
+        qCtx.fill();
+        qCtx.beginPath();
+        qCtx.arc(rx + 2, ry + 2, 7, 0, Math.PI * 2);
+        qCtx.fillStyle = '#f59e0b';
+        qCtx.fill();
+      }
+      // 中央立體白色問號（附微陰影）
+      qCtx.font = '900 170px "Arial Rounded MT Bold", "Noto Sans TC", sans-serif';
+      qCtx.textAlign = 'center';
+      qCtx.textBaseline = 'middle';
+      qCtx.fillStyle = 'rgba(180, 83, 9, 0.35)';
+      qCtx.fillText('?', 133, 140);
+      qCtx.fillStyle = '#ffffff';
+      qCtx.fillText('?', 128, 134);
+
+      const qTex = new THREE.CanvasTexture(qCanvas);
+      qTex.colorSpace = THREE.SRGBColorSpace;
+      const qFaceMat = new THREE.MeshStandardMaterial({
+        map: qTex,
+        emissive: '#f59e0b',
+        emissiveIntensity: 0.04,
+        roughness: 0.42,
+        metalness: 0.05
+      });
+      const qYellowMat = new THREE.MeshStandardMaterial({
+        color: '#eab308',
+        emissive: '#f59e0b',
+        emissiveIntensity: 0.03,
+        roughness: 0.42,
+        metalness: 0.05
+      });
+      const qLidTopMat = new THREE.MeshStandardMaterial({
+        color: '#eab308',
+        emissive: '#f59e0b',
+        emissiveIntensity: 0.04,
+        roughness: 0.38,
+        metalness: 0.06
+      });
+      const qInnerGlowMat = new THREE.MeshStandardMaterial({
+        color: '#fef08a',
+        emissive: '#fbbf24',
+        emissiveIntensity: 0.95,
+        roughness: 0.2
+      });
+
+      const qGroup = new THREE.Group();
+      const qX = -7.58;
+      const qBaseY = fy + 1.97; // 緊貼 swBookcase 頂面（fy + 1.01 + 1.92 / 2）
+      const qZ = -29.88;
+      qGroup.position.set(qX, qBaseY, qZ);
+      qGroup.rotation.y = 0.14;
+      qGroup.scale.setScalar(0.56); // 迷你低調尺寸（約 18cm），藏在書櫃頂端不張揚！
+
+      // 問號盒本體（四面印有立體白問號與四角鉚釘）
+      const qBody = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.26, 0.32),
+        [qFaceMat, qFaceMat, qYellowMat, qYellowMat, qFaceMat, qFaceMat]
+      );
+      qBody.position.y = 0.13;
+      // 打開後才露出的內部金光與旋轉小金星
+      const qInnerGlow = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.04, 0.25), qInnerGlowMat);
+      qInnerGlow.position.y = 0.24;
+      qInnerGlow.visible = false;
+      const qInnerStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.068, 0), qInnerGlowMat);
+      qInnerStar.position.set(0, 0.25, 0);
+      qInnerStar.visible = false;
+      qGroup.add(qBody, qInnerGlow, qInnerStar);
+
+      // 可掀開的黃色盒蓋樞紐（未點選前緊閉蓋著，點選後往後掀開）
+      const qLidPivot = new THREE.Group();
+      qLidPivot.position.set(0, 0.26, -0.17);
+      const qLid = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.065, 0.34), qLidTopMat);
+      qLid.position.set(0, 0.0325, 0.17);
+      // 盒蓋四邊微凸飾緣
+      const qLidRim = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.02, 0.26), qYellowMat);
+      qLidRim.position.set(0, 0.072, 0.17);
+      qLidPivot.add(qLid, qLidRim);
+      qGroup.add(qLidPivot);
+
+      // 略微放大的透明點擊判定盒（縮放後仍維持順手好點）
+      const qHitBox = new THREE.Mesh(
+        new THREE.BoxGeometry(0.62, 0.58, 0.62),
+        new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+      );
+      qHitBox.position.set(0, 0.2, 0);
+      qGroup.add(qHitBox);
+
+      const qEntry = {
+        id: 'resource-room-mystery-box',
+        kind: 'mystery',
+        icon: '❓',
+        kicker: '✨ 學習中心神秘盲盒 ✨',
+        titleFirst: '🎉 恭喜你找到神秘盲盒！',
+        titleAgain: '❓ 打開神秘盲盒！',
+        toastText: '❓ 恭喜你找到神秘盲盒！',
+        title: '5F 學習中心神秘盲盒',
+        locationLabel: '莊敬樓 5F 學習中心・後門旁書櫃頂部',
+        group: qGroup,
+        lidPivot: qLidPivot,
+        innerGlow: qInnerGlow,
+        innerStar: qInnerStar,
+        ribbonMat: qFaceMat,
+        closedEmissive: 0.03,
+        openAngle: -1.08,
+        starBaseY: 0.34,
+        floor: 5,
+        indoor: true,
+        x: qX,
+        y: qBaseY + 0.2,
+        z: qZ,
+        opened: false
+      };
+      qGroup.traverse((obj) => {
+        if (obj.isMesh) obj.userData.giftId = qEntry.id;
+      });
+      resGroup.add(qGroup);
+      hiddenGifts.push(qEntry);
+    }
     const baiyueMap = new THREE.Mesh(
       new THREE.BoxGeometry(0.82, 1.58, 0.03),
       new THREE.MeshStandardMaterial({
@@ -5221,10 +5364,12 @@ export function buildCampus(scene) {
       if (gift.ribbonMat) {
         gift.ribbonMat.emissiveIntensity = gift.opened
           ? 0.48 + Math.sin(elapsed * 4.5) * 0.16
-          : 0.22 + Math.sin(elapsed * 3.0) * 0.14;
+          : (gift.closedEmissive !== undefined
+            ? gift.closedEmissive
+            : 0.22 + Math.sin(elapsed * 3.0) * 0.14);
       }
       if (gift.lidPivot) {
-        const targetRot = gift.opened ? -0.82 : 0;
+        const targetRot = gift.opened ? (gift.openAngle ?? -0.82) : 0;
         gift.lidPivot.rotation.x += (targetRot - gift.lidPivot.rotation.x) * Math.min(1, dt * 6.5);
       }
       if (gift.innerGlow) {
@@ -5233,7 +5378,7 @@ export function buildCampus(scene) {
       if (gift.innerStar) {
         gift.innerStar.visible = Boolean(gift.opened);
         if (gift.opened) {
-          gift.innerStar.position.y = 0.24 + Math.sin(elapsed * 3.4) * 0.025;
+          gift.innerStar.position.y = (gift.starBaseY ?? 0.24) + Math.sin(elapsed * 3.4) * 0.025;
           gift.innerStar.rotation.y += dt * 2.2;
         }
       }

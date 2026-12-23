@@ -779,6 +779,8 @@ for (const g of hiddenGiftList) {
 }
 
 const elGiftConfetti = document.getElementById('gift-confetti');
+const elGiftHeroIcon = document.querySelector('#modal-gift .gift-hero-icon');
+const elGiftKicker = document.querySelector('#modal-gift .gift-kicker');
 const elGiftTitle = document.getElementById('gift-modal-title');
 const giftRaycaster = new THREE.Raycaster();
 const giftPointerNdc = new THREE.Vector2();
@@ -832,11 +834,19 @@ function openGiftSurprise(gift) {
   gift.opened = true;
   audio.playGiftFanfare();
   spawnGiftConfetti();
+  if (elGiftHeroIcon) {
+    elGiftHeroIcon.textContent = gift.icon || '🎁';
+  }
+  if (elGiftKicker) {
+    elGiftKicker.textContent = gift.kicker || '✨ 學習中心隱藏彩蛋 ✨';
+  }
   if (elGiftTitle) {
-    elGiftTitle.textContent = isFirstOpen ? '🎉 恭喜你找到隱藏禮物！' : '🎁 再次打開隱藏禮物！';
+    elGiftTitle.textContent = isFirstOpen
+      ? (gift.titleFirst || '🎉 恭喜你找到隱藏禮物！')
+      : (gift.titleAgain || '🎁 再次打開隱藏禮物！');
   }
   openModal('gift');
-  showToast('🎁 恭喜你找到隱藏禮物！', 3000);
+  showToast(gift.toastText || '🎁 恭喜你找到隱藏禮物！', 3000);
 }
 
 function triggerInteract() {
