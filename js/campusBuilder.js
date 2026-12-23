@@ -2104,12 +2104,12 @@ export function buildCampus(scene) {
       });
 
       const qGroup = new THREE.Group();
-      const qX = -7.58;
-      const qBaseY = fy + 1.97; // 緊貼 swBookcase 頂面（fy + 1.01 + 1.92 / 2）
-      const qZ = -29.88;
+      const qX = -5.62;
+      const qBaseY = fy + 0.51; // 緊貼 U 型桌北翼下層抽屜隔板頂面（fy + 0.05 + 0.44 + 0.02）
+      const qZ = -34.86;
       qGroup.position.set(qX, qBaseY, qZ);
-      qGroup.rotation.y = 0.14;
-      qGroup.scale.setScalar(0.56); // 迷你低調尺寸（約 18cm），藏在書櫃頂端不張揚！
+      qGroup.rotation.y = 0.08;
+      qGroup.scale.setScalar(0.52); // 精巧尺寸（約 17cm），恰巧藏進 U 型桌下層隔板內不穿桌！
 
       // 問號盒本體（四面印有立體白問號與四角鉚釘）
       const qBody = new THREE.Mesh(
@@ -2154,19 +2154,19 @@ export function buildCampus(scene) {
         titleAgain: '❓ 打開神秘盲盒！',
         toastText: '❓ 恭喜你找到神秘盲盒！',
         title: '5F 學習中心神秘盲盒',
-        locationLabel: '莊敬樓 5F 學習中心・後門旁書櫃頂部',
+        locationLabel: '莊敬樓 5F 學習中心・U 型上課桌下層隔板',
         group: qGroup,
         lidPivot: qLidPivot,
         innerGlow: qInnerGlow,
         innerStar: qInnerStar,
         ribbonMat: qFaceMat,
         closedEmissive: 0.03,
-        openAngle: -1.08,
-        starBaseY: 0.34,
+        openAngle: -0.52,
+        starBaseY: 0.28,
         floor: 5,
         indoor: true,
         x: qX,
-        y: qBaseY + 0.2,
+        y: qBaseY + 0.1,
         z: qZ,
         opened: false
       };
