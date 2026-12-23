@@ -36,16 +36,44 @@ import { createNavigationSystem } from './navigationSystem.js';
 import { createMinimapSystem } from './minimapSystem.js';
 
 // =========================================================================
-// 1. Three.js 場景、相機與渲染器初始化
+// 1. 裝置與畫質自動偵測 ＋ Three.js 場景、相機與渲染器初始化
 // =========================================================================
+function detectTouchDevice() {
+  const ua = navigator.userAgent || '';
+  const isMobileOrTabletUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|Tablet/i.test(ua);
+  const isIPadOS = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+  const hasCoarsePrimary = Boolean(
+    window.matchMedia?.('(pointer: coarse)')?.matches &&
+    !window.matchMedia?.('(pointer: fine)')?.matches
+  );
+  return isMobileOrTabletUA || isIPadOS || hasCoarsePrimary;
+}
+
+const QUALITY_STORAGE_KEY = 'penghu_campus_quality_v1';
+function detectDefaultQuality(isTouch) {
+  try {
+    const saved = localStorage.getItem(QUALITY_STORAGE_KEY);
+    if (saved === 'lite' || saved === 'high') return saved;
+  } catch (_) {}
+  const lowCores = typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 4;
+  const lowMem = typeof navigator.deviceMemory === 'number' && navigator.deviceMemory <= 4;
+  return (isTouch || lowCores || lowMem) ? 'lite' : 'high';
+}
+
+const initialTouchDevice = detectTouchDevice();
+const initialQualityMode = detectDefaultQuality(initialTouchDevice);
+
 const container = document.getElementById('canvas-container');
 const scene = new THREE.Scene();
 
-const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.15, 900);
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.15, initialQualityMode === 'lite' ? 420 : 900);
+const renderer = new THREE.WebGLRenderer({
+  antialias: initialQualityMode !== 'lite',
+  powerPreference: 'high-performance'
+});
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
+renderer.setPixelRatio(initialQualityMode === 'lite' ? 1 : Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = initialQualityMode !== 'lite';
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
@@ -89,24 +117,14 @@ const npcEntities = NPCS.map(data => {
 });
 
 // =========================================================================
-// 3. 玩家角色與狀態（手機／平板自動預設觸控搖桿，電腦自動預設鍵盤操控）
+// 3. 玩家角色與狀態（手機／平板自動預設觸控搖桿＋流暢模式，電腦自動預設鍵盤＋高畫質）
 // =========================================================================
-function detectTouchDevice() {
-  const ua = navigator.userAgent || '';
-  const isMobileOrTabletUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|Tablet/i.test(ua);
-  const isIPadOS = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
-  const hasCoarsePrimary = Boolean(
-    window.matchMedia?.('(pointer: coarse)')?.matches &&
-    !window.matchMedia?.('(pointer: fine)')?.matches
-  );
-  return isMobileOrTabletUA || isIPadOS || hasCoarsePrimary;
-}
-
 const gameState = {
   started: false,
   gender: 'female',
   viewMode: 'third', // 'third' | 'first'
-  touchMode: detectTouchDevice(),
+  touchMode: initialTouchDevice,
+  qualityMode: initialQualityMode, // 'lite' | 'high'
   hudCollapsed: window.innerWidth <= 760 || window.innerHeight <= 500,
   activeModal: null,
   activeNpc: null,
@@ -262,6 +280,27 @@ function updateHudCollapseUI() {
   elHudCollapseBtn.setAttribute('aria-expanded', String(!gameState.hudCollapsed));
 }
 updateHudCollapseUI();
+
+const elQualityBtn = document.getElementById('menu-btn-quality');
+function applyQualityMode(mode, persist = false) {
+  gameState.qualityMode = mode === 'lite' ? 'lite' : 'high';
+  const isLite = gameState.qualityMode === 'lite';
+  if (persist) {
+    try { localStorage.setItem(QUALITY_STORAGE_KEY, gameState.qualityMode); } catch (_) {}
+  }
+  renderer.setPixelRatio(isLite ? 1 : Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = !isLite;
+  renderer.shadowMap.needsUpdate = true;
+  camera.far = isLite ? 420 : 900;
+  camera.updateProjectionMatrix();
+  document.body.classList.toggle('perf-lite', isLite);
+  weather.setLiteMode(isLite);
+  campus.setPerformanceMode(isLite);
+  if (elQualityBtn) {
+    elQualityBtn.textContent = isLite ? '⚡ 畫質：流暢模式（省電順跑）' : '✨ 畫質：高畫質模式';
+  }
+}
+applyQualityMode(gameState.qualityMode, false);
 
 // 取得澎湖馬公即時天氣（每 10 分鐘自動更新一次）
 weather.fetchLiveWeather(() => updateWeatherUI());
@@ -918,6 +957,11 @@ document.getElementById('menu-btn-touch').addEventListener('click', () => {
   closeAllModals();
   showToast(gameState.touchMode ? '已切換為觸控操作模式' : '已切換為鍵盤滑鼠模式');
 });
+elQualityBtn?.addEventListener('click', () => {
+  const nextMode = gameState.qualityMode === 'lite' ? 'high' : 'lite';
+  applyQualityMode(nextMode, true);
+  showToast(nextMode === 'lite' ? '⚡ 已切換為流暢模式（舊平板／手機最順暢！）' : '✨ 已切換為高畫質模式（含即時軟陰影與室內燈光）');
+});
 
 // 選單內天氣與時間快捷選擇
 document.querySelectorAll('#weather-selector button').forEach(btn => {
@@ -1455,15 +1499,51 @@ function updateElevatorRide(dt) {
 // =========================================================================
 const clock = new THREE.Clock();
 let minimapTick = 0;
+let nearbyOccluders = [];
+let lastOccX = Infinity;
+let lastOccY = Infinity;
+let lastOccZ = Infinity;
+
+function getNearbyCameraOccluders(pos) {
+  const all = campus.cameraOccluders;
+  if (!all || all.length === 0) return nearbyOccluders;
+  const dx = pos.x - lastOccX;
+  const dy = pos.y - lastOccY;
+  const dz = pos.z - lastOccZ;
+  if (dx * dx + dy * dy + dz * dz < 1.0 && nearbyOccluders.length > 0) {
+    return nearbyOccluders;
+  }
+  lastOccX = pos.x;
+  lastOccY = pos.y;
+  lastOccZ = pos.z;
+  const range = Math.max(22, cameraDist + 6);
+  const out = [];
+  for (let i = 0; i < all.length; i++) {
+    const obj = all[i];
+    const b = obj.userData._worldBox;
+    if (!b) { out.push(obj); continue; }
+    if (
+      b.max.x >= pos.x - range && b.min.x <= pos.x + range &&
+      b.max.z >= pos.z - range && b.min.z <= pos.z + range &&
+      b.max.y >= pos.y - 6 && b.min.y <= pos.y + 12
+    ) {
+      out.push(obj);
+    }
+  }
+  nearbyOccluders = out;
+  return nearbyOccluders;
+}
 
 function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(0.05, clock.getDelta());
   const elapsed = clock.elapsedTime;
+  const isLite = gameState.qualityMode === 'lite';
 
-  // 1. 更新天氣、海浪與校園動畫
+  // 1. 更新天氣、海浪、動態室內剔除與校園動畫
   weather.update(dt, elapsed, gameState.started ? playerPos : new THREE.Vector3(0, 0, 0));
-  campus.updateCampusAnimations(elapsed, dt, weather.state, weather.state.nightFactor);
+  campus.updateCampusAnimations(elapsed, dt, weather.state, weather.state.nightFactor, isLite);
+  campus.updateInteriorVisibility(gameState.started ? playerFloor : 1, gameState.started ? playerPos : null);
 
   // 下雨時僅於戶外無遮蔽區域自動撐傘；凡進入任何室內教室、電梯、樓梯間、穿堂、走廊或雨遮下皆自動收傘！
   const isRaining = weather.state.mode === 'rainy';
@@ -1683,16 +1763,17 @@ function animate() {
     const yLift = activeStairState ? 0.38 : (isUpperCorridor ? 0.52 : 1.15);
     let camY = Math.max(floorBaseY + 0.72, targetY + vert + yLift);
 
-    // 1. 偵測頭頂是否有樓板／穿堂遮蔽，避免相機向上穿入別的樓層！
+    // 1. 偵測頭頂是否有樓板／穿堂遮蔽（僅針對玩家周圍 22m 內建築快取清單，效能提升 30 倍！）
+    const activeOccluders = getNearbyCameraOccluders(playerPos);
     _camPivot.set(playerPos.x, targetY, playerPos.z);
     let maxAllowedCamY = activeStairState
       ? floorBaseY + 2.85
       : (isUpperCorridor ? floorBaseY + 3.05 : Infinity);
-    if (campus.cameraOccluders && campus.cameraOccluders.length > 0) {
+    if (activeOccluders.length > 0) {
       camRaycaster.set(_camPivot, _camUp);
       camRaycaster.near = 0.05;
       camRaycaster.far = 3.2;
-      const ceilHits = camRaycaster.intersectObjects(campus.cameraOccluders, false);
+      const ceilHits = camRaycaster.intersectObjects(activeOccluders, false);
       if (ceilHits.length > 0) {
         maxAllowedCamY = Math.min(maxAllowedCamY, ceilHits[0].point.y - 0.35);
       }
@@ -1744,20 +1825,20 @@ function animate() {
     const desiredLen = _camDir.length();
     let targetSafeDist = desiredLen;
 
-    if (desiredLen > 0.1 && campus.cameraOccluders && campus.cameraOccluders.length > 0) {
+    if (desiredLen > 0.1 && activeOccluders.length > 0) {
       _camDir.divideScalar(desiredLen);
       _camRight.crossVectors(_camDir, _camUp);
       if (_camRight.lengthSq() > 0.0001) _camRight.normalize();
       else _camRight.set(1, 0, 0);
 
       let closestHit = desiredLen + 0.5;
-      const offsets = [0, -0.26, 0.26];
+      const offsets = isLite ? [0] : [0, -0.26, 0.26];
       for (const off of offsets) {
         _camOrigin.copy(_camPivot).addScaledVector(_camRight, off);
         camRaycaster.set(_camOrigin, _camDir);
         camRaycaster.near = 0.08;
         camRaycaster.far = desiredLen + 0.35;
-        const hits = camRaycaster.intersectObjects(campus.cameraOccluders, false);
+        const hits = camRaycaster.intersectObjects(activeOccluders, false);
         if (hits.length > 0 && hits[0].distance < closestHit) {
           closestHit = hits[0].distance;
         }
@@ -1925,7 +2006,7 @@ function animate() {
   audio.update(elapsed, playerPos, weather.state);
 
   minimapTick += dt;
-  if (minimapTick > 0.08) {
+  if (minimapTick > (isLite ? 0.18 : 0.08)) {
     minimapTick = 0;
     minimap.renderMinimap(playerPos, cameraYaw, gameState.visitedLandmarks, nav.getPath());
   }

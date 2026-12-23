@@ -365,6 +365,13 @@ export function createWeatherSystem(scene) {
   const targetSunColor = new THREE.Color();
   const targetCloudColor = new THREE.Color();
 
+  let liteMode = false;
+  function setLiteMode(enabled) {
+    liteMode = Boolean(enabled);
+    sunLight.castShadow = !liteMode;
+    rainGeo.setDrawRange(0, (liteMode ? 550 : rainCount) * 2);
+  }
+
   function update(dt, elapsed, playerPos) {
     if (state.timeSetting === 'auto' && Math.floor(elapsed) % 30 === 0) {
       state.effectiveTime = getTaiwanTimeOfDay();
@@ -472,12 +479,14 @@ export function createWeatherSystem(scene) {
     scene.background.lerp(targetFog, lerpRate);
     sunLight.color.lerp(targetSunColor, lerpRate);
     sunLight.intensity += (sunIntensity - sunLight.intensity) * lerpRate;
-    hemiLight.intensity += (hemiIntensity - hemiLight.intensity) * lerpRate;
+    const effHemi = hemiIntensity + (liteMode ? 0.2 : 0);
+    hemiLight.intensity += (effHemi - hemiLight.intensity) * lerpRate;
     cloudMat.color.lerp(targetCloudColor, lerpRate);
     starMat.opacity = Math.max(0, (state.nightFactor - 0.55) * 2.1) * (isRain || isOvercast ? 0.2 : 1);
 
-    // 2. 雲朵飄動與覆蓋量（艷陽高照稀疏、藍天白雲適中、陰天／雨天厚重）
-    const activeClouds = isSunny ? 9 : (state.mode === 'partly_cloudy' ? 24 : 34);
+    // 2. 雲朵飄動與覆蓋量（艷陽高照稀疏、藍天白雲適中、陰天／雨天厚重；流暢模式減少雲量節省算力）
+    let activeClouds = isSunny ? 9 : (state.mode === 'partly_cloudy' ? 24 : 34);
+    if (liteMode) activeClouds = Math.min(activeClouds, isSunny ? 6 : 12);
     const windDrift = Math.max(1.8, (state.windSpeed || 14) * 0.28);
     for (const c of clouds) {
       c.group.visible = c.index < activeClouds;
@@ -490,12 +499,14 @@ export function createWeatherSystem(scene) {
       c.group.scale.z = c.group.scale.x;
     }
 
-    // 3. 下雨天雨絲＋地面水窪漣漪
+    // 3. 下雨天雨絲＋地面水窪漣漪（流暢模式減半粒子數以維持順暢幀率）
     rainLines.visible = isRain;
     if (isRain && playerPos) {
+      const activeRain = liteMode ? 550 : rainCount;
+      const activeRipples = liteMode ? 10 : rippleCount;
       const slantX = -Math.min(0.6, (state.windSpeed || 16) * 0.015);
       const posArr = rainGeo.attributes.position.array;
-      for (let i = 0; i < rainCount; i++) {
+      for (let i = 0; i < activeRain; i++) {
         const ro = rainOffsets[i];
         ro.y -= ro.speed * dt;
         ro.x += slantX * ro.speed * dt * 0.4;
@@ -530,7 +541,12 @@ export function createWeatherSystem(scene) {
       rainGeo.attributes.position.needsUpdate = true;
 
       // 地面水窪漣漪動畫（僅於戶外無遮蔽地面顯示，室內絕不出現水窪！）
-      for (const rp of ripples) {
+      for (let i = 0; i < ripples.length; i++) {
+        const rp = ripples[i];
+        if (i >= activeRipples) {
+          rp.mesh.visible = false;
+          continue;
+        }
         rp.age += dt * 1.35;
         if (rp.age >= 1) {
           rp.age = 0;
@@ -565,6 +581,7 @@ export function createWeatherSystem(scene) {
     cycleTime,
     getSummary,
     isUnderRoof,
+    setLiteMode,
     update
   };
 }

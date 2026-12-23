@@ -25,7 +25,11 @@ const MAP_BOUNDS = {
   maxZ: 102
 };
 
-function drawCampusSchematic(ctx, w, h, detailed = false, visitedSet = new Set(), navPath = []) {
+function createStaticBaseCanvas(w, h, detailed) {
+  const off = document.createElement('canvas');
+  off.width = w;
+  off.height = h;
+  const ctx = off.getContext('2d');
   const sx = x => ((x - MAP_BOUNDS.minX) / (MAP_BOUNDS.maxX - MAP_BOUNDS.minX)) * w;
   const sy = z => ((z - MAP_BOUNDS.minZ) / (MAP_BOUNDS.maxZ - MAP_BOUNDS.minZ)) * h;
   const sw = dx => (dx / (MAP_BOUNDS.maxX - MAP_BOUNDS.minX)) * w;
@@ -176,6 +180,13 @@ function drawCampusSchematic(ctx, w, h, detailed = false, visitedSet = new Set()
     }
   }
 
+  return off;
+}
+
+function drawDynamicOverlay(ctx, w, h, detailed, visitedSet, navPath) {
+  const sx = x => ((x - MAP_BOUNDS.minX) / (MAP_BOUNDS.maxX - MAP_BOUNDS.minX)) * w;
+  const sy = z => ((z - MAP_BOUNDS.minZ) / (MAP_BOUNDS.maxZ - MAP_BOUNDS.minZ)) * h;
+
   // 9. 導航路線（如有啟用）
   if (navPath && navPath.length >= 2) {
     ctx.strokeStyle = '#0284c7';
@@ -261,6 +272,9 @@ function drawCampusSchematic(ctx, w, h, detailed = false, visitedSet = new Set()
 export function createMinimapSystem(miniCanvas, fullCanvas, onTeleport) {
   const miniCtx = miniCanvas.getContext('2d');
   const fullCtx = fullCanvas ? fullCanvas.getContext('2d') : null;
+  // 靜態校園建築底圖離屏快取（只畫一次，每幀僅疊繪玩家箭頭與導航線，大幅節省舊平板 CPU！）
+  const miniBaseCache = createStaticBaseCanvas(miniCanvas.width, miniCanvas.height, false);
+  const fullBaseCache = fullCanvas ? createStaticBaseCanvas(fullCanvas.width, fullCanvas.height, true) : null;
 
   function drawPlayerArrow(ctx, px, py, yaw, scale = 1) {
     ctx.save();
@@ -294,7 +308,8 @@ export function createMinimapSystem(miniCanvas, fullCanvas, onTeleport) {
   function renderMinimap(playerPos, playerYaw, visitedSet, navPath) {
     const w = miniCanvas.width;
     const h = miniCanvas.height;
-    const { sx, sy } = drawCampusSchematic(miniCtx, w, h, false, visitedSet, navPath);
+    miniCtx.drawImage(miniBaseCache, 0, 0);
+    const { sx, sy } = drawDynamicOverlay(miniCtx, w, h, false, visitedSet, navPath);
     drawPlayerArrow(miniCtx, sx(playerPos.x), sy(playerPos.z), playerYaw, 1);
   }
 
@@ -302,7 +317,8 @@ export function createMinimapSystem(miniCanvas, fullCanvas, onTeleport) {
     if (!fullCtx) return;
     const w = fullCanvas.width;
     const h = fullCanvas.height;
-    const { sx, sy } = drawCampusSchematic(fullCtx, w, h, true, visitedSet, navPath);
+    fullCtx.drawImage(fullBaseCache, 0, 0);
+    const { sx, sy } = drawDynamicOverlay(fullCtx, w, h, true, visitedSet, navPath);
     drawPlayerArrow(fullCtx, sx(playerPos.x), sy(playerPos.z), playerYaw, 1.3);
   }
 

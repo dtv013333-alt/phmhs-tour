@@ -362,8 +362,8 @@ export function buildCampus(scene) {
   northGrass.receiveShadow = true;
   campusGroup.add(northGrass);
 
-  // 澎湖遼闊海面（延伸至北側與西側海平線，低於下層工廠平台）
-  const oceanGeo = new THREE.PlaneGeometry(1100, 1100, 64, 64);
+  // 澎湖遼闊海面（延伸至北側與西側海平線，低於下層工廠平台；採 32x32 網格兼顧浪紋與舊平板流暢度）
+  const oceanGeo = new THREE.PlaneGeometry(1100, 1100, 32, 32);
   const oceanMat = new THREE.MeshStandardMaterial({
     color: '#0e7490',
     roughness: 0.22,
@@ -5148,35 +5148,44 @@ export function buildCampus(scene) {
     landmarkBeacons.set(lm.id, ring);
   }
 
-  // 每幀動態更新（海浪起伏、旗幟飄動、雷達旋轉、景點光環脈動）
-  function updateCampusAnimations(elapsed, dt, weatherState, nightFactor) {
-    // 1. 澎湖海面即時波浪（隨風速調整浪高與頻率！）
-    const windFactor = Math.min(2.4, Math.max(0.5, (weatherState.windSpeed || 15) / 14));
-    for (let i = 0; i < oceanPosAttr.count; i++) {
-      const ox = oceanPosAttr.getX(i);
-      const oy = oceanPosAttr.getY(i);
-      const wave =
-        Math.sin(ox * 0.045 + elapsed * 1.4 * windFactor) * 0.35 * windFactor +
-        Math.cos(oy * 0.05 + elapsed * 1.1 * windFactor) * 0.28 * windFactor;
-      oceanPosAttr.setZ(i, oceanBaseZ[i] + wave);
-    }
-    oceanPosAttr.needsUpdate = true;
+  const _targetSeaColor = new THREE.Color('#0c7792');
+  const _nightSeaColor = new THREE.Color('#0b1f38');
+  let _waveAccum = 0;
 
-    // 依天氣與日夜調整海色
-    const targetSeaColor = new THREE.Color('#0c7792');
-    if (weatherState.mode === 'sunny') targetSeaColor.set('#0284c7');
-    else if (weatherState.mode === 'overcast') targetSeaColor.set('#3b5d6d');
-    else if (weatherState.mode === 'rainy') targetSeaColor.set('#274152');
-    if (nightFactor > 0.35) {
-      targetSeaColor.lerp(new THREE.Color('#0b1f38'), nightFactor * 0.85);
+  // 每幀動態更新（海浪起伏、旗幟飄動、雷達旋轉、景點光環脈動）
+  function updateCampusAnimations(elapsed, dt, weatherState, nightFactor, isLite = false) {
+    // 1. 澎湖海面即時波浪（隨風速調整浪高與頻率；流暢模式以 10Hz 節流更新大幅減輕舊平板負擔）
+    const windFactor = Math.min(2.4, Math.max(0.5, (weatherState.windSpeed || 15) / 14));
+    _waveAccum += dt;
+    const shouldUpdateVerts = !isLite || _waveAccum >= 0.1;
+    if (shouldUpdateVerts) {
+      _waveAccum = 0;
+      for (let i = 0; i < oceanPosAttr.count; i++) {
+        const ox = oceanPosAttr.getX(i);
+        const oy = oceanPosAttr.getY(i);
+        const wave =
+          Math.sin(ox * 0.045 + elapsed * 1.4 * windFactor) * 0.35 * windFactor +
+          Math.cos(oy * 0.05 + elapsed * 1.1 * windFactor) * 0.28 * windFactor;
+        oceanPosAttr.setZ(i, oceanBaseZ[i] + wave);
+      }
+      oceanPosAttr.needsUpdate = true;
     }
-    oceanMat.color.lerp(targetSeaColor, Math.min(1, dt * 2.5));
+
+    // 依天氣與日夜調整海色（複用預配置物件避免每幀產生垃圾記憶體）
+    _targetSeaColor.set('#0c7792');
+    if (weatherState.mode === 'sunny') _targetSeaColor.set('#0284c7');
+    else if (weatherState.mode === 'overcast') _targetSeaColor.set('#3b5d6d');
+    else if (weatherState.mode === 'rainy') _targetSeaColor.set('#274152');
+    if (nightFactor > 0.35) {
+      _targetSeaColor.lerp(_nightSeaColor, nightFactor * 0.85);
+    }
+    oceanMat.color.lerp(_targetSeaColor, Math.min(1, dt * 2.5));
 
     // 2. 旗幟、航海科雷達旋轉
     for (const item of animatedObjects) {
       if (item.type === 'radar') {
         item.mesh.rotation.y += dt * 1.4;
-      } else if (item.type === 'flag') {
+      } else if (item.type === 'flag' && shouldUpdateVerts) {
         const pos = item.geo.attributes.position;
         for (let i = 0; i < pos.count; i++) {
           const fx = pos.getX(i); // 0 在旗桿處，2.4 在旗尾
@@ -5239,28 +5248,90 @@ export function buildCampus(scene) {
     }
   }
 
-  // 蒐集所有實體建築、牆體與樓板網格，供第三人稱相機射線防穿牆／防穿透樓層使用
+  // 蒐集所有實體建築、牆體與樓板網格（預先快取世界包圍盒以加速射線過濾），並收集室內 PointLight 與 5F 室內細部家具供舊平板流暢模式動態剔除！
   campusGroup.updateMatrixWorld(true);
   const cameraOccluders = [];
+  const indoorPointLights = [];
+  const floor5InteriorMeshes = [];
+  const _tmpBox = new THREE.Box3();
+  const _tmpPos = new THREE.Vector3();
+
   campusGroup.traverse((obj) => {
+    if (obj.isPointLight) {
+      obj.getWorldPosition(_tmpPos);
+      indoorPointLights.push({
+        light: obj,
+        baseIntensity: obj.intensity,
+        x: _tmpPos.x,
+        y: _tmpPos.y,
+        z: _tmpPos.z
+      });
+      return;
+    }
     if (!obj.isMesh || obj.isInstancedMesh) return;
+    obj.geometry.computeBoundingBox();
+    const bb = obj.geometry.boundingBox;
+    if (!bb) return;
+
+    // 收集 5F 學習中心與多功能討論室內部細部家具（人在 1F~3F 時完全看不到，自動隱藏大幅砍減 Draw Calls！）
+    _tmpBox.setFromObject(obj);
+    if (
+      _tmpBox.min.y >= 14.55 &&
+      _tmpBox.max.y <= 18.18 &&
+      _tmpBox.min.x >= -7.92 &&
+      _tmpBox.max.x <= 16.62 &&
+      _tmpBox.min.z >= -37.72 &&
+      _tmpBox.max.z <= -28.25
+    ) {
+      floor5InteriorMeshes.push(obj);
+    }
+
     const gType = obj.geometry?.type;
     if (gType === 'PlaneGeometry' || gType === 'RingGeometry' || gType === 'CircleGeometry' || gType === 'ShapeGeometry') return;
     if (obj === oceanMesh || obj === flagMesh || obj === rainbowReflectPlane) return;
     const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
     if (mat && mat.transparent && (mat.opacity ?? 1) < 0.7) return;
     // 只納入具備一定實體體積的建築、樓板、雨遮與圍牆（排除細長走廊立柱、支撐柱、燈泡、扶手與水龍頭，避免第三人稱經過柱子時畫面突然放大！）
-    obj.geometry.computeBoundingBox();
-    const bb = obj.geometry.boundingBox;
-    if (!bb) return;
     const sx = (bb.max.x - bb.min.x) * Math.abs(obj.scale.x);
     const sy = (bb.max.y - bb.min.y) * Math.abs(obj.scale.y);
     const sz = (bb.max.z - bb.min.z) * Math.abs(obj.scale.z);
     if (Math.max(sx, sz) < 0.9) return;
     if (Math.max(sx, sy, sz) >= 1.8 && (sx * sy + sy * sz + sx * sz) >= 2.2) {
+      obj.userData._worldBox = _tmpBox.clone();
       cameraOccluders.push(obj);
     }
   });
+
+  let _last5FVisible = true;
+  let _isLiteMode = false;
+  function setPerformanceMode(isLite) {
+    _isLiteMode = Boolean(isLite);
+    for (const item of indoorPointLights) {
+      // 流暢模式全面關閉動態 PointLight，徹底消除行動端 PBR 多光源著色器開銷！
+      item.light.visible = !_isLiteMode;
+    }
+  }
+
+  function updateInteriorVisibility(playerFloor, playerPos) {
+    // 僅在接近 5F（4F~5F 或電梯往高樓移動中）顯示 5F 兩間室內教室數百個細部家具
+    const show5F = playerFloor >= 4 || (playerPos && playerPos.y >= 10.5);
+    if (show5F !== _last5FVisible) {
+      _last5FVisible = show5F;
+      for (let i = 0; i < floor5InteriorMeshes.length; i++) {
+        floor5InteriorMeshes[i].visible = show5F;
+      }
+    }
+    // 高畫質模式下也僅開啟距離玩家 30m 內的 PointLight，避免遠處室內燈白耗算力
+    if (!_isLiteMode && playerPos) {
+      for (let i = 0; i < indoorPointLights.length; i++) {
+        const it = indoorPointLights[i];
+        const dx = it.x - playerPos.x;
+        const dy = it.y - (playerPos.y + 1.5);
+        const dz = it.z - playerPos.z;
+        it.light.visible = (dx * dx + dy * dy + dz * dz) <= 900;
+      }
+    }
+  }
 
   return {
     campusGroup,
@@ -5272,6 +5343,8 @@ export function buildCampus(scene) {
     resourceWestDoorPivot,
     resourceEastDoorPivot,
     hiddenGifts,
+    setPerformanceMode,
+    updateInteriorVisibility,
     updateCampusAnimations,
     markLandmarkVisited
   };
