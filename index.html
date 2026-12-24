@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>澎水・藍海校園｜國立澎湖高級海事水產職業學校 3D 校園漫遊</title>
-  <link rel="stylesheet" href="./styles.css?v=20261223a" />
+  <link rel="stylesheet" href="./styles.css?v=20261224a" />
   <script type="importmap">
     {
       "imports": {
@@ -463,6 +463,37 @@
     </div>
   </div>
 
-  <script type="module" src="./js/main.js?v=20261223i"></script>
+  <!-- 11. 學習中心（資源班）通關密語驗證視窗 🔐 -->
+  <div id="modal-passphrase" class="modal-backdrop hidden">
+    <div class="modal-card modal-passphrase-card">
+      <div class="modal-header">
+        <div>
+          <div class="modal-kicker">莊敬樓 5F 學習中心（資源班）</div>
+          <h2>🔐 請輸入通關密語</h2>
+        </div>
+        <button class="modal-close" data-close>✕</button>
+      </div>
+      <div class="passphrase-hint-box">
+        <span class="passphrase-hint-label">🧧 提示</span>
+        <span class="passphrase-hint-text">學習中心春聯任一句（中文，無標點符號）</span>
+      </div>
+      <form id="passphrase-form" class="passphrase-form" autocomplete="off">
+        <input
+          id="passphrase-input"
+          class="passphrase-input"
+          type="text"
+          placeholder="請輸入中文通關密語..."
+          maxlength="20"
+        />
+        <div id="passphrase-error" class="passphrase-error hidden"></div>
+        <div class="passphrase-actions">
+          <button type="submit" id="btn-passphrase-submit" class="btn-primary">🔓 確認開門</button>
+          <button type="button" class="btn-ghost" data-close>先逛別處</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js?v=20261224a"></script>
 </body>
 </html>

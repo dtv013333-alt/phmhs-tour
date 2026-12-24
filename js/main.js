@@ -318,7 +318,8 @@ const modals = {
   audio: document.getElementById('modal-audio'),
   elevator: document.getElementById('modal-elevator'),
   stairs: document.getElementById('modal-stairs'),
-  gift: document.getElementById('modal-gift')
+  gift: document.getElementById('modal-gift'),
+  passphrase: document.getElementById('modal-passphrase')
 };
 const elNpcBar = document.getElementById('modal-npc');
 
@@ -335,12 +336,16 @@ function openModal(name) {
       renderClassroomList();
       setTimeout(() => document.getElementById('classroom-search').focus(), 40);
     }
+    if (name === 'passphrase') {
+      setTimeout(() => document.getElementById('passphrase-input')?.focus(), 50);
+    }
   }
 }
 
 function closeAllModals(closeNpc = true) {
   Object.values(modals).forEach(m => m.classList.add('hidden'));
   gameState.activeModal = null;
+  resumeAutoWalkAfterUnlock = false;
   if (closeNpc) {
     elNpcBar.classList.add('hidden');
     gameState.activeNpc = null;
@@ -849,6 +854,63 @@ function openGiftSurprise(gift) {
   showToast(gift.toastText || '🎁 恭喜你找到隱藏禮物！', 3000);
 }
 
+// 5F 學習中心（資源班）門口通關密語驗證（輸入任一句學習中心春聯即可開門進入！）
+const LEARNING_CENTER_PASSPHRASES = new Set([
+  '咩你達樂思',
+  '喜咧皮在羊',
+  '我心已打羊',
+  '一切都咩事',
+  '咩事多喝水'
+]);
+let learningCenterUnlocked = false;
+let wasNearResDoor = false;
+let resumeAutoWalkAfterUnlock = false;
+
+const elPassForm = document.getElementById('passphrase-form');
+const elPassInput = document.getElementById('passphrase-input');
+const elPassError = document.getElementById('passphrase-error');
+
+function openPassphraseModal() {
+  if (learningCenterUnlocked) return;
+  if (elPassInput) {
+    elPassInput.value = '';
+    elPassInput.classList.remove('shake');
+  }
+  if (elPassError) {
+    elPassError.textContent = '';
+    elPassError.classList.add('hidden');
+  }
+  openModal('passphrase');
+}
+
+elPassForm?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const ans = (elPassInput?.value || '').trim();
+  if (LEARNING_CENTER_PASSPHRASES.has(ans)) {
+    const shouldResumeAuto = resumeAutoWalkAfterUnlock;
+    learningCenterUnlocked = true;
+    closeAllModals();
+    audio.playGiftFanfare();
+    showToast('🔓 通關密語正確！歡迎進入 5F 學習中心！', 3400);
+    if (shouldResumeAuto) {
+      autoWalkGuard.reset();
+      nav.startRoute(playerPos, 'learning-center', true, 5);
+    }
+  } else {
+    if (elPassError) {
+      elPassError.textContent = '❌ 密語不正確，請輸入學習中心春聯任一句（中文，無標點符號）';
+      elPassError.classList.remove('hidden');
+    }
+    if (elPassInput) {
+      elPassInput.classList.remove('shake');
+      void elPassInput.offsetWidth;
+      elPassInput.classList.add('shake');
+      elPassInput.focus();
+      elPassInput.select();
+    }
+  }
+});
+
 function triggerInteract() {
   if (elevRide.active) return;
   if (gameState.activeNpc) {
@@ -869,6 +931,8 @@ function triggerInteract() {
   } else if (nearbyTarget.type === 'skybridge-down') {
     const e1 = SKYBRIDGE_STAIR_ACCESS.exit1F;
     teleportTo(e1.x, e1.z, e1.yaw, '🪜 已走下樓梯返回自強樓南側 1F 地面', 1);
+  } else if (nearbyTarget.type === 'res-door-locked') {
+    openPassphraseModal();
   } else if (nearbyTarget.type === 'npc') {
     openNpcDialog(nearbyTarget.data);
   } else {
@@ -1272,9 +1336,9 @@ function resolveCollisions(pos) {
     clampToFloor2Network(pos);
     return;
   }
-  // 5F 包含莊敬樓 5F 陽台走廊＋學習中心與多功能討論室兩間可走入教室（含 5F 室內女老師 NPC 實體碰撞！）
+  // 5F 包含莊敬樓 5F 陽台走廊＋學習中心與多功能討論室兩間可走入教室（學習中心需先輸入通關密語才能走入！）
   if (playerFloor === 5) {
-    clampToFloor5Network(pos);
+    clampToFloor5Network(pos, learningCenterUnlocked);
     for (const ent of npcEntities) {
       if ((ent.data.floor || 1) !== 5) continue;
       const minDist = 0.36 + 0.36;
@@ -1659,53 +1723,67 @@ function animate() {
     startAutoElevatorRide(navAuto.toFloor);
   } else if (navAuto && navAuto.autoWalk) {
     const wp = navAuto.waypoint;
-    if (wp && autoWalkGuard.lastWpId !== wp.id) {
-      autoWalkGuard.lastWpId = wp.id;
-      autoWalkGuard.stuckSec = 0;
-    }
-    const autoSpeed = (wp?.tight || activeStairState) ? 4.8 : 6.8;
-    const prevX = playerPos.x;
-    const prevZ = playerPos.z;
-    let stepDirX = navAuto.dirX;
-    let stepDirZ = navAuto.dirZ;
-
-    // 防卡關：若遇到起點附近的車子、長椅或牆角暫時受阻，先側向滑繞，超過 0.85 秒則平順貼近路徑中線！
-    if (autoWalkGuard.stuckSec > 0.35 && autoWalkGuard.stuckSec <= 0.85) {
-      const side = autoWalkGuard.steerSide;
-      stepDirX = navAuto.dirX * 0.45 - navAuto.dirZ * 0.88 * side;
-      stepDirZ = navAuto.dirZ * 0.45 + navAuto.dirX * 0.88 * side;
-      const sl = Math.hypot(stepDirX, stepDirZ) || 1;
-      stepDirX /= sl;
-      stepDirZ /= sl;
-    }
-
-    playerPos.x += stepDirX * autoSpeed * dt;
-    playerPos.z += stepDirZ * autoSpeed * dt;
-    resolveCollisions(playerPos);
-
-    const moved = Math.hypot(playerPos.x - prevX, playerPos.z - prevZ);
-    if (dt > 0.001 && moved < autoSpeed * dt * 0.25) {
-      autoWalkGuard.stuckSec += dt;
-      if (autoWalkGuard.stuckSec > 0.85 && wp) {
-        const glideStep = Math.min(autoSpeed * dt, Math.hypot(wp.x - playerPos.x, wp.z - playerPos.z));
-        playerPos.x += navAuto.dirX * glideStep;
-        playerPos.z += navAuto.dirZ * glideStep;
-        if (autoWalkGuard.stuckSec > 1.4) {
-          autoWalkGuard.steerSide *= -1;
-          autoWalkGuard.stuckSec = 0.4;
-        }
-      }
+    // 自動帶我走前往 5F 學習中心時，若尚未輸入通關密語，停在門外並彈出密語輸入視窗，驗證通過後自動繼續走進室內！
+    if (
+      !learningCenterUnlocked &&
+      playerFloor === 5 &&
+      wp &&
+      (wp.id === 'zj-5f-door-in' || wp.id === 'learning-center')
+    ) {
+      resumeAutoWalkAfterUnlock = true;
+      wasNearResDoor = true;
+      nav.stopAutoWalk();
+      autoWalkGuard.reset();
+      openPassphraseModal();
     } else {
-      autoWalkGuard.stuckSec = Math.max(0, autoWalkGuard.stuckSec - dt * 2.5);
-    }
+      if (wp && autoWalkGuard.lastWpId !== wp.id) {
+        autoWalkGuard.lastWpId = wp.id;
+        autoWalkGuard.stuckSec = 0;
+      }
+      const autoSpeed = (wp?.tight || activeStairState) ? 4.8 : 6.8;
+      const prevX = playerPos.x;
+      const prevZ = playerPos.z;
+      let stepDirX = navAuto.dirX;
+      let stepDirZ = navAuto.dirZ;
 
-    actualSpeed = autoSpeed;
-    const desiredYaw = Math.atan2(-navAuto.dirX, -navAuto.dirZ);
-    let diff = desiredYaw - playerYaw;
-    while (diff > Math.PI) diff -= Math.PI * 2;
-    while (diff < -Math.PI) diff += Math.PI * 2;
-    playerYaw += diff * Math.min(1, dt * 8);
-    cameraYaw += diff * Math.min(1, dt * 3);
+      // 防卡關：若遇到起點附近的車子、長椅或牆角暫時受阻，先側向滑繞，超過 0.85 秒則平順貼近路徑中線！
+      if (autoWalkGuard.stuckSec > 0.35 && autoWalkGuard.stuckSec <= 0.85) {
+        const side = autoWalkGuard.steerSide;
+        stepDirX = navAuto.dirX * 0.45 - navAuto.dirZ * 0.88 * side;
+        stepDirZ = navAuto.dirZ * 0.45 + navAuto.dirX * 0.88 * side;
+        const sl = Math.hypot(stepDirX, stepDirZ) || 1;
+        stepDirX /= sl;
+        stepDirZ /= sl;
+      }
+
+      playerPos.x += stepDirX * autoSpeed * dt;
+      playerPos.z += stepDirZ * autoSpeed * dt;
+      resolveCollisions(playerPos);
+
+      const moved = Math.hypot(playerPos.x - prevX, playerPos.z - prevZ);
+      if (dt > 0.001 && moved < autoSpeed * dt * 0.25) {
+        autoWalkGuard.stuckSec += dt;
+        if (autoWalkGuard.stuckSec > 0.85 && wp) {
+          const glideStep = Math.min(autoSpeed * dt, Math.hypot(wp.x - playerPos.x, wp.z - playerPos.z));
+          playerPos.x += navAuto.dirX * glideStep;
+          playerPos.z += navAuto.dirZ * glideStep;
+          if (autoWalkGuard.stuckSec > 1.4) {
+            autoWalkGuard.steerSide *= -1;
+            autoWalkGuard.stuckSec = 0.4;
+          }
+        }
+      } else {
+        autoWalkGuard.stuckSec = Math.max(0, autoWalkGuard.stuckSec - dt * 2.5);
+      }
+
+      actualSpeed = autoSpeed;
+      const desiredYaw = Math.atan2(-navAuto.dirX, -navAuto.dirZ);
+      let diff = desiredYaw - playerYaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      playerYaw += diff * Math.min(1, dt * 8);
+      cameraYaw += diff * Math.min(1, dt * 3);
+    }
   }
 
   // 即時更新所在地面高度（優先套用真實樓梯間／2F 連通樓梯連續踏階高度；其餘依樓層地形計算！）
@@ -1719,16 +1797,16 @@ function animate() {
         : (playerFloor === 5 ? getFloor5Elevation(playerPos.x, playerPos.z) : (ELEVATOR_CONFIG.floorHeights[playerFloor] ?? 0)));
   }
 
-  // 5F 多功能討論室白門＋資源班教室（學習中心）東西雙門自動開合動畫（由內或由外靠近皆順暢推開！）
-  const animateDoor = (pivot, doorX, doorZ) => {
+  // 5F 多功能討論室白門＋資源班教室（學習中心）東西雙門自動開合動畫（學習中心須先解鎖通關密語才會開門！）
+  const animateDoor = (pivot, doorX, doorZ, unlocked = true) => {
     if (!pivot) return;
     const dist = playerFloor === 5 ? Math.hypot(playerPos.x - doorX, playerPos.z - doorZ) : 99;
-    const targetRot = dist < 2.6 ? 1.48 : 0; // 朝室內(-Z)順暢向內推開
+    const targetRot = (unlocked && dist < 2.6) ? 1.48 : 0; // 朝室內(-Z)順暢向內推開
     pivot.rotation.y += (targetRot - pivot.rotation.y) * Math.min(1, dt * 8);
   };
-  animateDoor(campus.discussionDoorPivot, FLOOR5_DISCUSSION_ROOM.doorX, FLOOR5_DISCUSSION_ROOM.doorZ);
-  animateDoor(campus.resourceWestDoorPivot, FLOOR5_RESOURCE_ROOM.westDoorX, FLOOR5_RESOURCE_ROOM.doorZ);
-  animateDoor(campus.resourceEastDoorPivot, FLOOR5_RESOURCE_ROOM.eastDoorX, FLOOR5_RESOURCE_ROOM.doorZ);
+  animateDoor(campus.discussionDoorPivot, FLOOR5_DISCUSSION_ROOM.doorX, FLOOR5_DISCUSSION_ROOM.doorZ, true);
+  animateDoor(campus.resourceWestDoorPivot, FLOOR5_RESOURCE_ROOM.westDoorX, FLOOR5_RESOURCE_ROOM.doorZ, learningCenterUnlocked);
+  animateDoor(campus.resourceEastDoorPivot, FLOOR5_RESOURCE_ROOM.eastDoorX, FLOOR5_RESOURCE_ROOM.doorZ, learningCenterUnlocked);
 
   // 重力與跳躍（依目前地形／樓層高度 floorBaseY 平滑落地與上下階梯／斜坡）
   if (!isGrounded || playerPos.y > floorBaseY + 0.22) {
@@ -1920,6 +1998,32 @@ function animate() {
     }
   }
 
+  // 5b3. 莊敬樓 5F 學習中心（資源班）前後門口通關密語偵測：未解鎖前走近門口自動請玩家輸入春聯通關密語！
+  if (playerFloor === 5 && !learningCenterUnlocked && !activeStairState) {
+    const dEast = Math.hypot(playerPos.x - FLOOR5_RESOURCE_ROOM.eastDoorX, playerPos.z - (-27.15));
+    const dWest = Math.hypot(playerPos.x - FLOOR5_RESOURCE_ROOM.westDoorX, playerPos.z - (-27.15));
+    const minDoorDist = Math.min(dEast, dWest);
+    if (minDoorDist > 1.85) {
+      wasNearResDoor = false;
+    }
+    if (
+      minDoorDist <= 1.15 &&
+      !wasNearResDoor &&
+      !gameState.activeModal &&
+      !gameState.activeNpc &&
+      !elevRide.active &&
+      !nav.isAutoWalking()
+    ) {
+      wasNearResDoor = true;
+      openPassphraseModal();
+    }
+    if (!foundTarget && minDoorDist <= 1.75) {
+      foundTarget = { type: 'res-door-locked' };
+    }
+  } else {
+    wasNearResDoor = false;
+  }
+
   // 5c. 偵測同樓層 NPC（1F 戶外 NPC 與 5F 學習中心三位女老師皆可按 E 對話；室內老師需走進室內才觸發，避免在走廊隔牆誤觸！）
   if (!foundTarget) {
     let closestNpcDist = playerFloor === 5 ? 3.2 : 4.6;
@@ -2002,6 +2106,8 @@ function animate() {
       elInteractText.textContent = '走上樓梯前往 自強樓 2F（通往敬業樓 2F・圖書館 3F）';
     } else if (nearbyTarget.type === 'skybridge-down') {
       elInteractText.textContent = '走下樓梯返回自強樓 1F 地面';
+    } else if (nearbyTarget.type === 'res-door-locked') {
+      elInteractText.textContent = '🔐 輸入學習中心通關密語開門';
     } else if (nearbyTarget.type === 'npc') {
       elInteractText.textContent = `與「${nearbyTarget.data.data.name}」對話`;
     } else {

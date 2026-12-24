@@ -1476,3 +1476,88 @@ body.perf-lite .hero-card,
 body.perf-lite .keybar {
   background: rgba(15, 23, 42, 0.9);
 }
+
+/* 學習中心通關密語彈窗 */
+.modal-passphrase-card {
+  max-width: 430px;
+  border: 2px solid rgba(248, 113, 113, 0.55);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58), 0 0 32px rgba(239, 68, 68, 0.16);
+}
+
+.passphrase-hint-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  background: rgba(185, 28, 28, 0.18);
+  border: 1px solid rgba(252, 165, 165, 0.42);
+  border-radius: 12px;
+  padding: 11px 14px;
+  margin-bottom: 14px;
+}
+
+.passphrase-hint-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: #fde047;
+}
+
+.passphrase-hint-text {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #fef2f2;
+  line-height: 1.5;
+}
+
+.passphrase-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.passphrase-input {
+  width: 100%;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1.5px solid rgba(148, 163, 184, 0.45);
+  color: #ffffff;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 16px;
+  font-weight: 600;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.passphrase-input:focus {
+  border-color: #facc15;
+  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.2);
+}
+
+.passphrase-input.shake {
+  border-color: #f87171;
+  animation: passShake 0.32s ease;
+}
+
+.passphrase-error {
+  font-size: 13px;
+  font-weight: 700;
+  color: #fca5a5;
+  padding: 2px 4px;
+}
+
+.passphrase-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.passphrase-actions .btn-primary {
+  flex: 1;
+}
+
+@keyframes passShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  50% { transform: translateX(6px); }
+  75% { transform: translateX(-4px); }
+}

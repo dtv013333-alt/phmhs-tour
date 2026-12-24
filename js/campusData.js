@@ -538,14 +538,16 @@ const FLOOR5_WALKABLE_ZONES = [
   // 2. 多功能討論室門口通道（x=8.85, z=-28.0）與室內完整活動區（x ∈ [8.0, 16.7]）
   { minX: 8.42, maxX: 9.32, minZ: -28.9, maxZ: -26.8 },
   { minX: 8.55, maxX: 16.0, minZ: -36.9, maxZ: -28.45 },
-  // 3. 資源班教室／學習中心 後門通道（x=-7.09）、前門通道（x=7.34）與 16m 寬敞室內完整活動區！
-  { minX: -7.52, maxX: -6.66, minZ: -28.9, maxZ: -26.8 },
-  { minX: 6.90, maxX: 7.72, minZ: -28.9, maxZ: -26.8 },
-  { minX: -7.58, maxX: 7.68, minZ: -36.95, maxZ: -28.45 }
+  // 3. 資源班教室／學習中心 後門通道（x=-7.09）、前門通道（x=7.34）與 16m 寬敞室內完整活動區（輸入通關密語解鎖後才可由走廊進入！）
+  { minX: -7.52, maxX: -6.66, minZ: -28.9, maxZ: -26.8, isResourceRoom: true },
+  { minX: 6.90, maxX: 7.72, minZ: -28.9, maxZ: -26.8, isResourceRoom: true },
+  { minX: -7.58, maxX: 7.68, minZ: -36.95, maxZ: -28.45, isResourceRoom: true }
 ];
 
-function snapToFloor5Zones(pos) {
+function snapToFloor5Zones(pos, allowResourceRoom = true) {
+  const canUseRes = allowResourceRoom || pos.z < -28.1;
   for (const z of FLOOR5_WALKABLE_ZONES) {
+    if (z.isResourceRoom && !canUseRes) continue;
     if (pos.x >= z.minX && pos.x <= z.maxX && pos.z >= z.minZ && pos.z <= z.maxZ) {
       return;
     }
@@ -554,6 +556,7 @@ function snapToFloor5Zones(pos) {
   let bestZ = pos.z;
   let bestDistSq = Infinity;
   for (const z of FLOOR5_WALKABLE_ZONES) {
+    if (z.isResourceRoom && !canUseRes) continue;
     const cx = Math.max(z.minX, Math.min(z.maxX, pos.x));
     const cz = Math.max(z.minZ, Math.min(z.maxZ, pos.z));
     const dSq = (cx - pos.x) ** 2 + (cz - pos.z) ** 2;
@@ -567,8 +570,8 @@ function snapToFloor5Zones(pos) {
   pos.z = bestZ;
 }
 
-export function clampToFloor5Network(pos) {
-  snapToFloor5Zones(pos);
+export function clampToFloor5Network(pos, allowResourceRoom = true) {
+  snapToFloor5Zones(pos, allowResourceRoom);
 
   // 在 5F 多功能討論室室內（x ∈ [8.0, 16.7], z < -28.45）時，避開 4 張六角桌椅與窗邊長桌（不影響東樓梯間！）
   if (pos.x >= 8.0 && pos.x <= 16.7 && pos.z < -28.45) {
