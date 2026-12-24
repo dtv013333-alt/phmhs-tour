@@ -34,6 +34,7 @@ import { createWeatherSystem } from './weatherSystem.js';
 import { createAudioSystem } from './audioSystem.js';
 import { createNavigationSystem } from './navigationSystem.js';
 import { createMinimapSystem } from './minimapSystem.js';
+import { createFireworksSystem } from './fireworksSystem.js';
 
 // =========================================================================
 // 1. 裝置與畫質自動偵測 ＋ Three.js 場景、相機與渲染器初始化
@@ -92,6 +93,9 @@ const campus = buildCampus(scene);
 const weather = createWeatherSystem(scene);
 const audio = createAudioSystem();
 const nav = createNavigationSystem(scene);
+const fireworks = createFireworksSystem(scene, (isMain) => {
+  if (gameState.started) audio.playFireworkPop(isMain);
+});
 
 // 建立所有 NPC（含名牌、專屬髮型／裙褲裝與樓層定位）
 const npcEntities = NPCS.map(data => {
@@ -1614,10 +1618,11 @@ function animate() {
   const elapsed = clock.elapsedTime;
   const isLite = gameState.qualityMode === 'lite';
 
-  // 1. 更新天氣、海浪、動態室內剔除與校園動畫
+  // 1. 更新天氣、海浪、動態室內剔除、夜間彩虹橋造型煙火與校園動畫
   weather.update(dt, elapsed, gameState.started ? playerPos : new THREE.Vector3(0, 0, 0));
   campus.updateCampusAnimations(elapsed, dt, weather.state, weather.state.nightFactor, isLite);
   campus.updateInteriorVisibility(gameState.started ? playerFloor : 1, gameState.started ? playerPos : null);
+  fireworks.update(dt, elapsed, weather.state.nightFactor, isLite);
 
   // 下雨時僅於戶外無遮蔽區域自動撐傘；凡進入任何室內教室、電梯、樓梯間、穿堂、走廊或雨遮下皆自動收傘！
   const isRaining = weather.state.mode === 'rainy';

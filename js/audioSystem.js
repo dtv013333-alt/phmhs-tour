@@ -192,6 +192,25 @@ export function createAudioSystem() {
     }
   }
 
+  // 遠方西瀛虹橋煙火綻放的柔和低頻砰聲（僅於音效已啟動且未靜音時播放）
+  function playFireworkPop(isMain = false) {
+    if (!initialized || !ctx || settings.muted) return;
+    const now = ctx.currentTime + 0.02;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(isMain ? 120 : 150, now);
+    osc.frequency.exponentialRampToValueAtTime(34, now + (isMain ? 0.38 : 0.24));
+    const peak = isMain ? 0.14 : 0.07;
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.exponentialRampToValueAtTime(peak, now + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.001, now + (isMain ? 0.42 : 0.28));
+    osc.connect(g);
+    g.connect(masterGain);
+    osc.start(now);
+    osc.stop(now + 0.46);
+  }
+
   function setSetting(key, val) {
     settings[key] = val;
     if (key === 'muted' && initialized && masterGain) {
@@ -205,6 +224,7 @@ export function createAudioSystem() {
     playSchoolBell,
     playElevatorChime,
     playGiftFanfare,
+    playFireworkPop,
     settings,
     setSetting
   };
