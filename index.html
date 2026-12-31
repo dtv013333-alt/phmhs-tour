@@ -2,9 +2,9 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>澎水・藍海校園｜國立澎湖高級海事水產職業學校 3D 校園漫遊</title>
-  <link rel="stylesheet" href="./styles.css?v=20261224a" />
+  <link rel="stylesheet" href="./styles.css?v=20261231d" />
   <script type="importmap">
     {
       "imports": {
@@ -142,6 +142,26 @@
       </div>
     </div>
 
+    <!-- 祕密觀景台專屬：煙火控制權控制台 🎆 -->
+    <div id="firework-control-hud" class="fw-ctrl-hud hidden">
+      <div class="fw-ctrl-head">
+        <span>🎆 煙火控制台</span>
+        <button id="btn-fw-toggle" class="fw-ctrl-mini" title="收合／展開">▴</button>
+      </div>
+      <div id="fw-ctrl-body" class="fw-ctrl-body">
+        <div class="fw-ctrl-grid">
+          <button id="btn-fw-toothless" class="fw-btn fw-purple">🐉 沒牙</button>
+          <button id="btn-fw-shrek" class="fw-btn fw-green">💚 史瑞克</button>
+          <button id="btn-fw-jurassic" class="fw-btn fw-gold">🦖 侏羅紀</button>
+          <button id="btn-fw-auto" class="fw-btn fw-sky">🔁 自動輪播</button>
+        </div>
+        <div class="fw-ctrl-row">
+          <button id="btn-fw-night" class="fw-btn fw-sub">🌙 切換夜晚</button>
+          <button id="btn-fw-leave" class="fw-btn fw-sub">🚪 回 1F 地面</button>
+        </div>
+      </div>
+    </div>
+
     <!-- 底部鍵盤快捷列（電腦模式） -->
     <div id="keybar" class="keybar">
       <span><b>WASD</b> 行走</span>
@@ -204,6 +224,7 @@
         <button class="menu-btn" data-open="audio">🔊 環境音效設定 (O)</button>
         <button class="menu-btn" id="menu-btn-touch">📱 切換觸控／鍵盤介面</button>
         <button class="menu-btn" id="menu-btn-quality">⚡ 畫質模式：流暢模式</button>
+        <button class="menu-btn hidden" id="menu-btn-rooftop">🎆 前往特教頂樓祕密觀景台</button>
       </div>
 
       <div class="menu-section">
@@ -494,6 +515,247 @@
     </div>
   </div>
 
-  <script type="module" src="./js/main.js?v=20261224b"></script>
+  <!-- 12. 和室門上鎖提示視窗 -->
+  <div id="modal-washi-ask" class="modal-backdrop hidden">
+    <div class="modal-card modal-washi-ask-card">
+      <div class="modal-header">
+        <div>
+          <div class="modal-kicker">莊敬樓 5F 學習中心・東北角和室</div>
+          <h2>🔒 和室門鎖上了！</h2>
+        </div>
+        <button class="modal-close" data-close>✕</button>
+      </div>
+      <p class="washi-ask-desc">和室門上掛著一個 <strong>3 位數密碼鎖</strong>，看起來需要破解線索才能打開。要現在試著解鎖嗎？</p>
+      <div class="elev-ask-actions">
+        <button id="btn-washi-open-lock" class="btn-primary">🔓 解鎖密碼鎖</button>
+        <button class="btn-ghost" data-close>繼續逛逛</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 13. 和室三位數旋轉密碼鎖（羊・墨鏡・乖乖 → 635） -->
+  <div id="modal-washi-lock" class="modal-backdrop hidden">
+    <div class="modal-card modal-lock-card">
+      <div class="modal-header">
+        <div>
+          <div class="modal-kicker">放大檢視・和室門密碼鎖</div>
+          <h2>🔐 旋轉數字解開和室鎖</h2>
+        </div>
+        <button class="modal-close" data-close>✕</button>
+      </div>
+      <div class="lock-hint-line">👀 提示：仔細數數和室旁春聯上各自出現的數量吧！</div>
+      <div class="lock-body">
+        <div class="lock-shackle" aria-hidden="true"></div>
+        <div class="lock-dials">
+          <!-- 第 1 格：羊 -->
+          <div class="dial-col" data-dial="0">
+            <div class="dial-icon" title="羊">
+              <img src="./assets/lock-sheep.png" alt="羊" />
+            </div>
+            <button type="button" class="dial-arrow" data-dial-step="1" data-dial-idx="0" aria-label="羊數字加一">▲</button>
+            <div class="dial-window" data-dial-wheel="0" title="點擊或滾輪旋轉數字">
+              <div class="dial-prev" id="dial-prev-0">9</div>
+              <div class="dial-cur" id="dial-cur-0">0</div>
+              <div class="dial-next" id="dial-next-0">1</div>
+            </div>
+            <button type="button" class="dial-arrow" data-dial-step="-1" data-dial-idx="0" aria-label="羊數字減一">▼</button>
+          </div>
+
+          <!-- 第 2 格：墨鏡 -->
+          <div class="dial-col" data-dial="1">
+            <div class="dial-icon" title="墨鏡">
+              <img src="./assets/lock-sunglasses.png" alt="墨鏡" />
+            </div>
+            <button type="button" class="dial-arrow" data-dial-step="1" data-dial-idx="1" aria-label="墨鏡數字加一">▲</button>
+            <div class="dial-window" data-dial-wheel="1" title="點擊或滾輪旋轉數字">
+              <div class="dial-prev" id="dial-prev-1">9</div>
+              <div class="dial-cur" id="dial-cur-1">0</div>
+              <div class="dial-next" id="dial-next-1">1</div>
+            </div>
+            <button type="button" class="dial-arrow" data-dial-step="-1" data-dial-idx="1" aria-label="墨鏡數字減一">▼</button>
+          </div>
+
+          <!-- 第 3 格：乖乖（經典綠乖乖包裝） -->
+          <div class="dial-col" data-dial="2">
+            <div class="dial-icon" title="乖乖">
+              <img src="./assets/lock-kuaikuai.jpg" alt="乖乖" />
+            </div>
+            <button type="button" class="dial-arrow" data-dial-step="1" data-dial-idx="2" aria-label="乖乖數字加一">▲</button>
+            <div class="dial-window" data-dial-wheel="2" title="點擊或滾輪旋轉數字">
+              <div class="dial-prev" id="dial-prev-2">9</div>
+              <div class="dial-cur" id="dial-cur-2">0</div>
+              <div class="dial-next" id="dial-next-2">1</div>
+            </div>
+            <button type="button" class="dial-arrow" data-dial-step="-1" data-dial-idx="2" aria-label="乖乖數字減一">▼</button>
+          </div>
+        </div>
+      </div>
+      <div id="lock-error" class="passphrase-error hidden" style="text-align:center;"></div>
+      <div class="passphrase-actions">
+        <button id="btn-lock-submit" class="btn-primary">🔓 嘗試解鎖</button>
+        <button class="btn-ghost" data-close>先看春聯</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 14. 神秘考卷謎題視窗（坐到隔壁多功能討論室作答！） -->
+  <div id="modal-exam" class="modal-backdrop hidden">
+    <div class="modal-card modal-exam-card">
+      <div id="exam-confetti" class="gift-confetti" aria-hidden="true"></div>
+      <button class="modal-close exam-close-btn" data-close>✕</button>
+      <div class="exam-paper-header">
+        <div>
+          <div class="exam-school">國立澎湖高級海事水產職業學校｜學習中心</div>
+          <h2 class="exam-title">📝 神秘隨堂測驗（秘密考卷）</h2>
+        </div>
+        <div id="exam-score-box" class="exam-score-box">
+          <span class="exam-score-label">得分</span>
+          <strong id="exam-score-val">—</strong>
+        </div>
+      </div>
+
+      <div class="exam-toolbar">
+        <button type="button" id="btn-exam-hint" class="exam-hint-btn">👀 提示：繼續觀察春聯</button>
+        <span id="exam-hint-note" class="exam-hint-note hidden">提醒：最上方春聯有「財源滾滾」英文、最下方春聯有「休息中」英文喔！（需要可先點右上 ✕ 回去再看春聯）</span>
+      </div>
+
+      <!-- 第一部分：字母填空 -->
+      <section class="exam-section">
+        <h3 class="exam-sec-title">第一部分：字母填空</h3>
+
+        <!-- (1) Many Dollars -->
+        <div class="exam-q-block">
+          <div class="exam-q-label">(1) 請填入缺少的英文字母：</div>
+          <div class="exam-blank-row">
+            <span>M</span><span>a</span><span>n</span>
+            <input class="exam-char-input" id="ex1-0" maxlength="1" aria-label="第1格字母" />
+            <span class="exam-gap"></span>
+            <input class="exam-char-input" id="ex1-1" maxlength="1" aria-label="第2格字母" />
+            <span>o</span><span>l</span><span>l</span><span>a</span><span>r</span>
+            <input class="exam-char-input" id="ex1-2" maxlength="1" aria-label="第3格字母" />
+            <button type="button" id="btn-ex1-check" class="exam-check-btn">送出</button>
+            <span id="ex1-status" class="exam-status"></span>
+          </div>
+          <div id="ex1-mc" class="exam-mc-box hidden">
+            <div class="exam-mc-q">✅ 拼對了！「<strong>Many Dollars</strong>」翻譯成中文的吉祥話是什麼意思？</div>
+            <div class="exam-mc-opts">
+              <button type="button" data-mc="1" data-ans="correct">財源廣進</button>
+              <button type="button" data-mc="1" data-ans="wrong">心想事成</button>
+              <button type="button" data-mc="1" data-ans="wrong">步步高升</button>
+            </div>
+            <div id="ex1-mc-msg" class="exam-mc-msg"></div>
+          </div>
+        </div>
+
+        <!-- (2) BURNOUT -->
+        <div class="exam-q-block">
+          <div class="exam-q-label">(2) 請填入缺少的英文字母：</div>
+          <div class="exam-blank-row">
+            <span>B</span>
+            <input class="exam-char-input" id="ex2-0" maxlength="1" aria-label="第1格字母" />
+            <span>R</span><span>N</span><span>O</span><span>U</span>
+            <input class="exam-char-input" id="ex2-1" maxlength="1" aria-label="第2格字母" />
+            <button type="button" id="btn-ex2-check" class="exam-check-btn">送出</button>
+            <span id="ex2-status" class="exam-status"></span>
+          </div>
+          <div id="ex2-mc" class="exam-mc-box hidden">
+            <div class="exam-mc-q">✅ 拼對了！「<strong>BURNOUT</strong>」的中文翻譯是什麼？</div>
+            <div class="exam-mc-opts">
+              <button type="button" data-mc="2" data-ans="wrong">欣喜若狂</button>
+              <button type="button" data-mc="2" data-ans="correct">過勞倦怠</button>
+              <button type="button" data-mc="2" data-ans="wrong">悠閒自在</button>
+              <button type="button" data-mc="2" data-ans="wrong">精力充沛</button>
+            </div>
+            <div id="ex2-mc-msg" class="exam-mc-msg"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 第二部分：拖曳字母重組單字 -->
+      <section id="exam-part2" class="exam-section hidden">
+        <h3 class="exam-sec-title">第二部分：重組單字</h3>
+        <p class="exam-q-label">請把剛剛填進去的 5 個字母<strong>拖曳到下方五個格子</strong>（手機／平板也可直接點選放入）：</p>
+        <div id="exam-letter-pool" class="exam-letter-tiles exam-drag-pool">
+          <button type="button" class="drag-tile" draggable="true" data-tile-id="t0" data-letter="Y">Y</button>
+          <button type="button" class="drag-tile" draggable="true" data-tile-id="t1" data-letter="S">S</button>
+          <button type="button" class="drag-tile" draggable="true" data-tile-id="t2" data-letter="T">T</button>
+          <button type="button" class="drag-tile" draggable="true" data-tile-id="t3" data-letter="D">D</button>
+          <button type="button" class="drag-tile" draggable="true" data-tile-id="t4" data-letter="U">U</button>
+        </div>
+        <div id="exam-drop-slots" class="exam-drop-slots">
+          <div class="drop-slot" data-slot="0" aria-label="第1個字母格"></div>
+          <div class="drop-slot" data-slot="1" aria-label="第2個字母格"></div>
+          <div class="drop-slot" data-slot="2" aria-label="第3個字母格"></div>
+          <div class="drop-slot" data-slot="3" aria-label="第4個字母格"></div>
+          <div class="drop-slot" data-slot="4" aria-label="第5個字母格"></div>
+        </div>
+        <div class="exam-word-row">
+          <button type="button" id="btn-ex3-reset" class="exam-reset-btn">↺ 重置</button>
+          <button type="button" id="btn-ex3-check" class="btn-primary btn-sm">交卷！</button>
+        </div>
+        <div id="ex3-msg" class="exam-mc-msg"></div>
+      </section>
+
+      <!-- 100 分結語與下一個線索 -->
+      <div id="exam-complete-box" class="exam-complete-box hidden">
+        <div class="exam-stamp">100分</div>
+        <div class="exam-complete-title">🎉 太棒了！你拿到滿分 100 分！</div>
+        <p class="exam-complete-desc">
+          沒錯！答案就是 <strong>STUDY（學習）</strong>！<br />
+          <strong>學習中心就是讓資源班同學學習各種事物的地方。</strong>
+        </p>
+        <div class="exam-next-clue">
+          🔍 <strong>下一個線索：</strong>請自行走回資源班<strong>另一個教學區</strong>，尋找隱藏的「<strong>問號盒子</strong>」吧！
+        </div>
+        <button type="button" id="btn-exam-back" class="btn-primary btn-full">🚶 立即帶你走去後方教學區</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 14b. 和室禮物開出考卷提示卡片 -->
+  <div id="modal-exam-intro" class="modal-backdrop hidden">
+    <div class="modal-card modal-gift-card">
+      <button class="modal-close gift-close-btn" data-close>✕</button>
+      <div class="gift-hero-icon" aria-hidden="true">📝</div>
+      <div class="gift-kicker">✨ 和室禮物盒打開啦！ ✨</div>
+      <h2 class="gift-title">恭喜你得到一張神秘考卷！</h2>
+      <p class="gift-desc">裡面折著一張寫滿題目的紙條……<br />先到隔壁教室找個位子坐下來寫考卷吧！</p>
+      <button type="button" id="btn-go-write-exam" class="btn-primary btn-full gift-claim-btn">✍️ 去寫考卷</button>
+    </div>
+  </div>
+
+  <!-- 15. 問號盒子裡的神秘紙條（表格座標謎題 → 解鎖特教大樓頂樓祕密觀景台！） -->
+  <div id="modal-grid-paper" class="modal-backdrop hidden">
+    <div class="modal-card modal-grid-card">
+      <div id="grid-confetti" class="gift-confetti" aria-hidden="true"></div>
+      <div class="modal-header">
+        <div>
+          <div class="modal-kicker">問號盒子裡的紙條・放大檢視</div>
+          <h2>📜 神秘座標線索表</h2>
+        </div>
+        <button class="modal-close" data-close>✕</button>
+      </div>
+      <div id="grid-puzzle-body">
+        <div class="grid-clues">
+          <div>(1) 請走到<strong>這個遊戲中的走廊</strong>，往左前方看過去的英文字母。</div>
+          <div>(2) 中華民國國旗上的白日有幾道光芒？</div>
+        </div>
+        <div class="grid-subtip">👇 請根據兩題答案，點選表格中對應的格子！（點錯 3 次將重新排列）</div>
+        <div id="mystery-grid" class="mystery-grid"></div>
+        <div id="grid-error" class="grid-error hidden"></div>
+      </div>
+      <div id="grid-unlock-box" class="grid-unlock-box hidden">
+        <div class="grid-unlock-icon">🎆</div>
+        <h3>🎉 答對了！已解鎖「祕密觀景台」</h3>
+        <p>位置就在<strong>特教大樓頂樓</strong>！抵達後你將獲得「<strong>煙火控制權</strong>」，可以親手施放沒牙、史瑞克與侏羅紀煙火喔！</p>
+        <div class="elev-ask-actions">
+          <button id="btn-go-rooftop" class="btn-primary">✨ 現在前往</button>
+          <button class="btn-ghost grid-later-btn" data-close>稍後再去</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js?v=20261231d"></script>
 </body>
 </html>

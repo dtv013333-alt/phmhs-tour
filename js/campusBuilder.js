@@ -26,7 +26,7 @@ import {
   createBlackGridCeilingTexture,
   createBrickAccentTexture
 } from './textures.js';
-import { LANDMARKS, ELEVATOR_CONFIG, SKYBRIDGE_STAIR_ACCESS, FLOOR5_DISCUSSION_ROOM, FLOOR5_RESOURCE_ROOM, getGroundHeight } from './campusData.js';
+import { LANDMARKS, ELEVATOR_CONFIG, SKYBRIDGE_STAIR_ACCESS, FLOOR5_DISCUSSION_ROOM, FLOOR5_RESOURCE_ROOM, SPED_ROOFTOP_DECK, getGroundHeight } from './campusData.js';
 
 export function buildCampus(scene) {
   const campusGroup = new THREE.Group();
@@ -1639,6 +1639,10 @@ export function buildCampus(scene) {
   let discussionDoorPivot = null;
   let resourceWestDoorPivot = null;
   let resourceEastDoorPivot = null;
+  let washiDoorLPivot = null;
+  let washiDoorRPivot = null;
+  let washiPadlockGroup = null;
+  const washiLockMeshes = [];
 
   // 輔助：依兩段 5F 實拍影片完整建置「莊敬樓 5F 全長走廊隔間」＋ 第三段影片「可走入參觀之 5F 多功能討論室完整室內」！
   // 西端鐵柵門／電梯／網路控制室 → 專科教室 → 物理教室（科學家肖像）→ 西樓梯間 → 學習中心（黑門＋冷氣室外機）→ 多功能討論室 → 多功能視聽室 → 東樓梯間 → 電腦教室（白色鞋櫃）→ 男廁 → 無障礙廁所 → 女廁！
@@ -2147,7 +2151,7 @@ export function buildCampus(scene) {
 
       const qEntry = {
         id: 'resource-room-mystery-box',
-        kind: 'mystery',
+        kind: 'mystery-grid',
         icon: '❓',
         kicker: '✨ 學習中心神秘盲盒 ✨',
         titleFirst: '🎉 恭喜你找到神秘盲盒！',
@@ -2352,7 +2356,7 @@ export function buildCampus(scene) {
     resGroup.add(aisleDesk, aisleDeskLegN, aisleDeskLegS, aisleMon, aislePrinter);
     addSimpleChair(4.28, -35.22, -Math.PI / 2, baseDarkMat, resBlackSteelMat);
 
-    // 9. 【東北角：寬敞「和室」（x ∈ [5.35, 7.95], 寬 2.6m，實景照 2！）】三格紅菱形春聯壁龕柱＋架高白台階＋高聳淺木雙開拉門！
+    // 9. 【東北角：寬敞「和室」（x ∈ [5.35, 7.95], 寬 2.6m，實景照 2！）】維持原本三格紅菱形春聯壁龕＋架高榻榻米室內＋雙開滑門＋3D 金色密碼鎖＋隱藏紅禮物盒！
     const washiGroup = new THREE.Group();
     const washiSideW = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.45, 3.32), resWhiteWallMat);
     washiSideW.position.set(5.38, fy + 1.75, -36.12);
@@ -2375,27 +2379,183 @@ export function buildCampus(scene) {
         }
       }
     }
+
+    // 和室架高榻榻米室內地板（y = fy + 0.48m）與暖色木質牆面
+    const tatamiMat = new THREE.MeshStandardMaterial({ color: '#c4b98d', roughness: 0.88 });
+    const washiTatami = new THREE.Mesh(new THREE.BoxGeometry(2.48, 0.48, 3.22), tatamiMat);
+    washiTatami.position.set(6.72, fy + 0.24, -36.12);
+    washiTatami.receiveShadow = true;
+    const washiTatamiTrim = new THREE.Mesh(new THREE.BoxGeometry(2.48, 0.02, 0.08), new THREE.MeshStandardMaterial({ color: '#5c4033', roughness: 0.7 }));
+    washiTatamiTrim.position.set(6.72, fy + 0.485, -36.12);
+    const washiBackWall = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.45, 0.14), resWarmShelfMat);
+    washiBackWall.position.set(6.72, fy + 1.75, -37.72);
+    const washiEastWall = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.45, 3.32), resWarmShelfMat);
+    washiEastWall.position.set(7.92, fy + 1.75, -36.12);
+    const washiLight = new THREE.PointLight(0xfffbeb, 0.75, 8);
+    washiLight.position.set(6.95, fy + 2.85, -36.1);
+    washiGroup.add(washiTatami, washiTatamiTrim, washiBackWall, washiEastWall, washiLight);
+
     const lightSw = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.02), whiteDoorMat);
-    lightSw.position.set(6.04, fy + 1.15, -34.4);
+    lightSw.position.set(6.04, fy + 0.9, -34.4);
     const washiStep = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.44, 0.18), resWhiteWallMat);
     washiStep.position.set(7.02, fy + 0.27, -34.5);
     const washiSill = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.07, 0.22), resWarmShelfMat);
     washiSill.position.set(7.02, fy + 0.51, -34.48);
     const washiTopBeam = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.56, 0.18), resWhiteWallMat);
     washiTopBeam.position.set(7.02, fy + 3.2, -34.5);
+
+    // 可左右滑開之雙開木門樞紐（密碼解鎖後平滑滑開讓玩家走入和室！）
+    washiDoorLPivot = new THREE.Group();
+    washiDoorLPivot.position.set(6.58, fy + 1.74, -34.52);
     const washiDoorL = new THREE.Mesh(new THREE.BoxGeometry(0.86, 2.42, 0.07), resAshWoodMat);
-    washiDoorL.position.set(6.58, fy + 1.74, -34.52);
+    const hdlL = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.26, 0.025), chromeMat);
+    hdlL.position.set(0.36, -0.18, 0.05);
+    washiDoorLPivot.add(washiDoorL, hdlL);
+
+    washiDoorRPivot = new THREE.Group();
+    washiDoorRPivot.position.set(7.46, fy + 1.74, -34.52);
     const washiDoorR = new THREE.Mesh(new THREE.BoxGeometry(0.86, 2.42, 0.07), resAshWoodMat);
-    washiDoorR.position.set(7.46, fy + 1.74, -34.52);
-    const washiSeam = new THREE.Mesh(new THREE.BoxGeometry(0.018, 2.42, 0.08), resDarkWoodMat);
-    washiSeam.position.set(7.02, fy + 1.74, -34.51);
-    for (const hx of [6.94, 7.1]) {
-      const hdl = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.26, 0.025), chromeMat);
-      hdl.position.set(hx, fy + 1.56, -34.47);
-      washiGroup.add(hdl);
-    }
-    washiGroup.add(lightSw, washiStep, washiSill, washiTopBeam, washiDoorL, washiDoorR, washiSeam);
+    const hdlR = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.26, 0.025), chromeMat);
+    hdlR.position.set(-0.36, -0.18, 0.05);
+    washiDoorRPivot.add(washiDoorR, hdlR);
+
+    // 和室門上「3D 金色密碼掛鎖」（可點擊放大旋轉轉盤輸入 635！）
+    washiPadlockGroup = new THREE.Group();
+    washiPadlockGroup.position.set(7.02, fy + 1.48, -34.36);
+    const lockBrassMat = new THREE.MeshStandardMaterial({
+      color: '#eab308',
+      emissive: '#f59e0b',
+      emissiveIntensity: 0.25,
+      metalness: 0.65,
+      roughness: 0.28
+    });
+    const lockShackleMat = new THREE.MeshStandardMaterial({
+      color: '#e2e8f0',
+      metalness: 0.85,
+      roughness: 0.2
+    });
+    const lockShackle = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.018, 8, 16, Math.PI), lockShackleMat);
+    lockShackle.position.y = 0.09;
+    const lockBody = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.08), lockBrassMat);
+    const lockDialBar = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 0.06, 0.02),
+      new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.4 })
+    );
+    lockDialBar.position.set(0, -0.02, 0.045);
+    const lockHitBox = new THREE.Mesh(
+      new THREE.BoxGeometry(0.56, 0.56, 0.42),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+    );
+    washiPadlockGroup.add(lockShackle, lockBody, lockDialBar, lockHitBox);
+    washiPadlockGroup.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.userData.puzzleId = 'washi-lock';
+        washiLockMeshes.push(obj);
+      }
+    });
+
+    washiGroup.add(lightSw, washiStep, washiSill, washiTopBeam, washiDoorLPivot, washiDoorRPivot, washiPadlockGroup);
     resGroup.add(washiGroup);
+
+    // 9-gift. 【移動至和室內的紅禮物盒 🎁】打開和室密碼鎖後才看得到，點選獲得神秘考卷並帶去隔壁討論室坐下作答！
+    {
+      const giftGroup = new THREE.Group();
+      const giftX = 7.02;
+      const giftBaseY = fy + 0.49; // 穩穩置於和室榻榻米地板上
+      const giftZ = -36.05;
+      giftGroup.position.set(giftX, giftBaseY, giftZ);
+      giftGroup.rotation.y = -0.18;
+
+      const giftBoxMat = new THREE.MeshStandardMaterial({
+        color: '#ef4444',
+        roughness: 0.42,
+        metalness: 0.08
+      });
+      const giftLidMat = new THREE.MeshStandardMaterial({
+        color: '#dc2626',
+        roughness: 0.38,
+        metalness: 0.08
+      });
+      const giftRibbonMat = new THREE.MeshStandardMaterial({
+        color: '#facc15',
+        emissive: '#f59e0b',
+        emissiveIntensity: 0.3,
+        roughness: 0.28,
+        metalness: 0.25
+      });
+      const giftInnerGlowMat = new THREE.MeshStandardMaterial({
+        color: '#fef08a',
+        emissive: '#fbbf24',
+        emissiveIntensity: 0.95,
+        roughness: 0.2
+      });
+
+      const boxBody = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.32), giftBoxMat);
+      boxBody.position.y = 0.11;
+      const ribX = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.222, 0.052), giftRibbonMat);
+      ribX.position.y = 0.111;
+      const ribZ = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.222, 0.33), giftRibbonMat);
+      ribZ.position.y = 0.111;
+      const innerGlow = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.04, 0.25), giftInnerGlowMat);
+      innerGlow.position.y = 0.20;
+      innerGlow.visible = false;
+      const innerStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.072, 0), giftInnerGlowMat);
+      innerStar.position.set(0, 0.22, 0);
+      innerStar.visible = false;
+      giftGroup.add(boxBody, ribX, ribZ, innerGlow, innerStar);
+
+      const lidPivot = new THREE.Group();
+      lidPivot.position.set(0, 0.22, -0.17);
+      const lidBox = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.068, 0.36), giftLidMat);
+      lidBox.position.set(0, 0.034, 0.17);
+      const lidRibX = new THREE.Mesh(new THREE.BoxGeometry(0.368, 0.072, 0.056), giftRibbonMat);
+      lidRibX.position.set(0, 0.035, 0.17);
+      const lidRibZ = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.072, 0.368), giftRibbonMat);
+      lidRibZ.position.set(0, 0.035, 0.17);
+      const bowKnot = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.052, 0.065), giftRibbonMat);
+      bowKnot.position.set(0, 0.088, 0.17);
+      const bowLoopL = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.058, 0.048), giftRibbonMat);
+      bowLoopL.position.set(-0.068, 0.098, 0.17);
+      bowLoopL.rotation.z = 0.38;
+      const bowLoopR = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.058, 0.048), giftRibbonMat);
+      bowLoopR.position.set(0.068, 0.098, 0.17);
+      bowLoopR.rotation.z = -0.38;
+      lidPivot.add(lidBox, lidRibX, lidRibZ, bowKnot, bowLoopL, bowLoopR);
+      giftGroup.add(lidPivot);
+
+      const hitBox = new THREE.Mesh(
+        new THREE.BoxGeometry(0.58, 0.52, 0.58),
+        new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+      );
+      hitBox.position.set(0, 0.22, 0);
+      giftGroup.add(hitBox);
+
+      const giftEntry = {
+        id: 'washi-gift',
+        kind: 'exam-gift',
+        requiresTatami: true,
+        title: '和室神秘紅禮物盒',
+        locationLabel: '莊敬樓 5F 學習中心・和室內',
+        group: giftGroup,
+        lidPivot,
+        innerGlow,
+        innerStar,
+        ribbonMat: giftRibbonMat,
+        openAngle: -0.95,
+        starBaseY: 0.32,
+        floor: 5,
+        indoor: true,
+        x: giftX,
+        y: giftBaseY + 0.2,
+        z: giftZ,
+        opened: false
+      };
+      giftGroup.traverse((obj) => {
+        if (obj.isMesh) obj.userData.giftId = giftEntry.id;
+      });
+      resGroup.add(giftGroup);
+      hiddenGifts.push(giftEntry);
+    }
 
     // 10. 【東側灰藍牆設施（x=7.96，實景照 3！）】桶裝飲水機（上＋地面備用藍水桶）＋寬版米白雙滑門鐵櫃＋黑資料夾與白板＋前門旁灰垃圾桶！
     const wdBody = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.98, 0.38), resSteelCabMat);
@@ -2466,107 +2626,6 @@ export function buildCampus(scene) {
     sofaG.add(sofaSeat, sofaBack, sofaChaise);
     resGroup.add(sofaG);
     addMetalOakRack(0.04, -29.25, 2.02, true);
-
-    // 11a-gift. 【隱藏彩蛋禮物盒 🎁】藏於東側掛白板書架最底層南側角落（緊鄰灰色 L 型沙發旁），玩家發現後可直接點擊或按 E 打開驚喜！
-    {
-      const giftGroup = new THREE.Group();
-      const giftX = 0.02;
-      const giftBaseY = fy + 0.206; // 緊貼最底層木板頂面（fy + 0.05 + 0.14 + 0.016）
-      const giftZ = -28.52;
-      giftGroup.position.set(giftX, giftBaseY, giftZ);
-      giftGroup.rotation.y = -0.22; // 微微斜放面向沙發與走道角落，更自然好點選
-
-      const giftBoxMat = new THREE.MeshStandardMaterial({
-        color: '#ef4444',
-        roughness: 0.42,
-        metalness: 0.08
-      });
-      const giftLidMat = new THREE.MeshStandardMaterial({
-        color: '#dc2626',
-        roughness: 0.38,
-        metalness: 0.08
-      });
-      const giftRibbonMat = new THREE.MeshStandardMaterial({
-        color: '#facc15',
-        emissive: '#f59e0b',
-        emissiveIntensity: 0.28,
-        roughness: 0.28,
-        metalness: 0.25
-      });
-      const giftInnerGlowMat = new THREE.MeshStandardMaterial({
-        color: '#fef08a',
-        emissive: '#fbbf24',
-        emissiveIntensity: 0.9,
-        roughness: 0.2
-      });
-
-      // 禮物盒本體與四面金色十字緞帶
-      const boxBody = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.17, 0.24), giftBoxMat);
-      boxBody.position.y = 0.085;
-      const ribX = new THREE.Mesh(new THREE.BoxGeometry(0.248, 0.172, 0.042), giftRibbonMat);
-      ribX.position.y = 0.086;
-      const ribZ = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.172, 0.248), giftRibbonMat);
-      ribZ.position.y = 0.086;
-      // 打開盒蓋後露出的金色光芒內襯與立體小金星（未點選前隱藏，點完打開才亮出！）
-      const innerGlow = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.04, 0.19), giftInnerGlowMat);
-      innerGlow.position.y = 0.155;
-      innerGlow.visible = false;
-      const innerStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.055, 0), giftInnerGlowMat);
-      innerStar.position.set(0, 0.16, 0);
-      innerStar.visible = false;
-      giftGroup.add(boxBody, ribX, ribZ, innerGlow, innerStar);
-
-      // 可掀開的盒蓋樞紐（轉軸設在盒背上緣）
-      const lidPivot = new THREE.Group();
-      lidPivot.position.set(0, 0.17, -0.13);
-      const lidBox = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.056, 0.27), giftLidMat);
-      lidBox.position.set(0, 0.028, 0.13);
-      const lidRibX = new THREE.Mesh(new THREE.BoxGeometry(0.276, 0.06, 0.044), giftRibbonMat);
-      lidRibX.position.set(0, 0.029, 0.13);
-      const lidRibZ = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.06, 0.276), giftRibbonMat);
-      lidRibZ.position.set(0, 0.029, 0.13);
-      // 盒頂立體蝴蝶結
-      const bowKnot = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.042, 0.052), giftRibbonMat);
-      bowKnot.position.set(0, 0.072, 0.13);
-      const bowLoopL = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.048, 0.04), giftRibbonMat);
-      bowLoopL.position.set(-0.055, 0.082, 0.13);
-      bowLoopL.rotation.z = 0.38;
-      const bowLoopR = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.048, 0.04), giftRibbonMat);
-      bowLoopR.position.set(0.055, 0.082, 0.13);
-      bowLoopR.rotation.z = -0.38;
-      lidPivot.add(lidBox, lidRibX, lidRibZ, bowKnot, bowLoopL, bowLoopR);
-      giftGroup.add(lidPivot);
-
-      // 略微放大的透明點擊判定盒（讓藏在書架角落的禮物盒點擊手感更流暢！）
-      const hitBox = new THREE.Mesh(
-        new THREE.BoxGeometry(0.42, 0.36, 0.42),
-        new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
-      );
-      hitBox.position.set(0, 0.16, 0);
-      giftGroup.add(hitBox);
-
-      const giftEntry = {
-        id: 'resource-room-gift',
-        title: '5F 學習中心神秘小禮物',
-        locationLabel: '莊敬樓 5F 學習中心・沙發旁書架底層角落',
-        group: giftGroup,
-        lidPivot,
-        innerGlow,
-        innerStar,
-        ribbonMat: giftRibbonMat,
-        floor: 5,
-        indoor: true,
-        x: giftX,
-        y: giftBaseY + 0.16,
-        z: giftZ,
-        opened: false
-      };
-      giftGroup.traverse((obj) => {
-        if (obj.isMesh) obj.userData.giftId = giftEntry.id;
-      });
-      resGroup.add(giftGroup);
-      hiddenGifts.push(giftEntry);
-    }
 
     // 11b. 南長桌（x=1.45，實景照 4 左下原木黑框長桌＋灰色收納長椅＋3 座位）
     const sTable = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.06, 0.72), resWarmShelfMat);
@@ -5029,9 +5088,9 @@ export function buildCampus(scene) {
   roofTower.position.set(35.8, 12.8, 76.5);
   spedGroup.add(eastLower, eastCanopy, eastWin, eastAc, sideDoorFrame, sideDoorGlass, sideDoorSign, roofTower);
 
-  // 特教大樓屋頂太陽能板與招牌
-  const spedSolar = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.16, 12.5), solarMat);
-  spedSolar.position.set(29.8, 11.95, 74.5);
+  // 特教大樓頂樓・祕密觀景台（西側木棧平台＋透明玻璃護欄＋溫馨暖光串燈＋望遠鏡直望西瀛虹橋與夜間造型煙火！）
+  const spedSolar = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.16, 5.2), solarMat);
+  spedSolar.position.set(36.0, 11.9, 69.5);
   spedSolar.rotation.x = 0.08;
   const spedRoofSign = new THREE.Mesh(
     new THREE.BoxGeometry(6.8, 1.35, 0.22),
@@ -5039,8 +5098,82 @@ export function buildCampus(scene) {
       map: createSignTexture('特教大樓', { width: 320, height: 76, bgColor: '#334155', textColor: '#f8fafc', borderColor: '#cbd5e1', fontSize: 40 })
     })
   );
-  spedRoofSign.position.set(30.5, 12.3, 66.0);
+  spedRoofSign.position.set(30.5, 12.6, 65.8);
   spedGroup.add(spedSolar, spedRoofSign);
+
+  // 秘密觀景台木棧甲板
+  const obsDeck = new THREE.Group();
+  const obsY = SPED_ROOFTOP_DECK.y;
+  const obsWoodMat = new THREE.MeshStandardMaterial({ color: '#9c6b43', roughness: 0.78 });
+  const obsRailGlassMat = new THREE.MeshStandardMaterial({
+    color: '#bae6fd', transparent: true, opacity: 0.34, roughness: 0.12, metalness: 0.15, side: THREE.DoubleSide
+  });
+  const obsMetalMat = new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.6, roughness: 0.35 });
+  const obsFloor = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.14, 16.6), obsWoodMat);
+  obsFloor.position.set(28.4, obsY - 0.07, 74.4);
+  obsFloor.receiveShadow = true;
+  obsDeck.add(obsFloor);
+
+  // 玻璃安全護欄（東西南北四側）
+  const rN = new THREE.Mesh(new THREE.BoxGeometry(10.6, 1.05, 0.08), obsRailGlassMat);
+  rN.position.set(28.4, obsY + 0.52, 66.15);
+  const rS = rN.clone(); rS.position.z = 82.65;
+  const rW = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.05, 16.6), obsRailGlassMat);
+  rW.position.set(23.15, obsY + 0.52, 74.4);
+  const rE = rW.clone(); rE.position.x = 33.65;
+  obsDeck.add(rN, rS, rW, rE);
+
+  // 護欄不鏽鋼頂條與暖黃景觀燈柱（夜間點亮超有氣氛！）
+  const obsLampMat = new THREE.MeshStandardMaterial({
+    color: '#fef08a', emissive: '#fbbf24', emissiveIntensity: 0.35, roughness: 0.25
+  });
+  nightLampMaterials.push(obsLampMat);
+  for (const [lx, lz] of [[23.25, 66.25], [23.25, 74.4], [23.25, 82.55], [33.55, 66.25], [33.55, 82.55]]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 2.35, 8), obsMetalMat);
+    post.position.set(lx, obsY + 1.18, lz);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), obsLampMat);
+    bulb.position.set(lx, obsY + 2.42, lz);
+    obsDeck.add(post, bulb);
+  }
+  const obsTopN = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.08, 0.12), obsMetalMat);
+  obsTopN.position.set(28.4, obsY + 1.06, 66.15);
+  const obsTopS = obsTopN.clone(); obsTopS.position.z = 82.65;
+  const obsTopW = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 16.6), obsMetalMat);
+  obsTopW.position.set(23.15, obsY + 1.06, 74.4);
+  const obsTopE = obsTopW.clone(); obsTopE.position.x = 33.65;
+  obsDeck.add(obsTopN, obsTopS, obsTopW, obsTopE);
+
+  // 觀景台兩張木頭長椅＋朝向西南方「西瀛虹橋＆煙火」的金屬望遠鏡！
+  for (const bz of [70.2, 78.6]) {
+    const bSeat = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.1, 2.6), new THREE.MeshStandardMaterial({ color: '#78350f', roughness: 0.78 }));
+    bSeat.position.set(31.8, obsY + 0.45, bz);
+    const bLeg1 = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.42, 0.14), obsMetalMat);
+    bLeg1.position.set(31.8, obsY + 0.21, bz - 1.0);
+    const bLeg2 = bLeg1.clone(); bLeg2.position.z = bz + 1.0;
+    obsDeck.add(bSeat, bLeg1, bLeg2);
+  }
+  const scopeG = new THREE.Group();
+  scopeG.position.set(24.3, obsY, 74.4);
+  scopeG.rotation.y = 1.90; // 指向西瀛虹橋煙火
+  const scPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 1.32, 8), obsMetalMat);
+  scPole.position.y = 0.66;
+  const scTube = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.68, 10), new THREE.MeshStandardMaterial({ color: '#e2e8f0', metalness: 0.75, roughness: 0.2 }));
+  scTube.rotation.x = Math.PI / 2 - 0.16;
+  scTube.position.set(0, 1.38, -0.08);
+  scopeG.add(scPole, scTube);
+  obsDeck.add(scopeG);
+
+  const obsSign = new THREE.Mesh(
+    new THREE.BoxGeometry(0.14, 0.85, 4.2),
+    new THREE.MeshStandardMaterial({
+      map: createSignTexture('🎆 祕密觀景台・虹橋花火席', {
+        width: 420, height: 84, bgColor: '#1e1b4b', textColor: '#fef08a', borderColor: '#facc15', fontSize: 30
+      })
+    })
+  );
+  obsSign.position.set(33.6, obsY + 1.55, 74.4);
+  obsDeck.add(obsSign);
+  spedGroup.add(obsDeck);
 
   // 特教大樓左側（東側）可步行無障礙斜坡道（x ∈ [38.5, 42.5], z ∈ [61.5, 78.5]），直達側門並走到底看見沙灘排球場！
   const rampSlopeMat = new THREE.MeshStandardMaterial({ color: '#bfc3c7', roughness: 0.88 });
@@ -5360,6 +5493,9 @@ export function buildCampus(scene) {
     }
 
     // 5. 隱藏彩蛋禮物盒：未點選前保持蓋緊，點選後盒蓋掀開並浮現內部金色光芒與旋轉小星
+    if (washiPadlockGroup && washiPadlockGroup.visible) {
+      washiPadlockGroup.rotation.z = Math.sin(elapsed * 2.4) * 0.06;
+    }
     for (const gift of hiddenGifts) {
       if (gift.ribbonMat) {
         gift.ribbonMat.emissiveIntensity = gift.opened
@@ -5487,6 +5623,10 @@ export function buildCampus(scene) {
     discussionDoorPivot,
     resourceWestDoorPivot,
     resourceEastDoorPivot,
+    washiDoorLPivot,
+    washiDoorRPivot,
+    washiPadlockGroup,
+    washiLockMeshes,
     hiddenGifts,
     setPerformanceMode,
     updateInteriorVisibility,

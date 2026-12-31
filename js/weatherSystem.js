@@ -195,7 +195,7 @@ export function createWeatherSystem(scene) {
     { minX: 7.5, maxX: 17.5, minZ: -50.0, maxZ: -43.0, roofY: 5.0 },
     { minX: -46.5, maxX: 8.5, minZ: 63.5, maxZ: 86.5, roofY: 9.0 },
     { minX: 10.5, maxX: 21.5, minZ: 73.5, maxZ: 84.5, roofY: 8.5 },
-    { minX: 22.5, maxX: 39.0, minZ: 63.5, maxZ: 83.5, roofY: 13.5 }
+    { minX: 22.5, maxX: 39.0, minZ: 63.5, maxZ: 83.5, roofY: 11.4 }
   ];
 
   function isUnderRoof(x, y, z) {

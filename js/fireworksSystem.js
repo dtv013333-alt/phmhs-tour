@@ -581,6 +581,7 @@ export function createFireworksSystem(scene, onBurstSound = null) {
   // 主角煙火輪播狀態機
   const mainState = {
     patternIdx: 0,
+    autoRotate: true,
     phase: 'launch', // 'launch' | 'burst' | 'cooldown'
     timer: 0,
     cx: 0,
@@ -629,7 +630,8 @@ export function createFireworksSystem(scene, onBurstSound = null) {
   const _tmpCol = new THREE.Color();
 
   function update(dt, elapsed, nightFactor, isLite = false) {
-    const active = nightFactor > 0.52;
+    const manualShowing = !mainState.autoRotate && mainState.phase !== 'cooldown';
+    const active = nightFactor > 0.52 || manualShowing;
     fwGroup.visible = active;
     if (!active) {
       if (wasActive) {
@@ -722,8 +724,8 @@ export function createFireworksSystem(scene, onBurstSound = null) {
         haloMat.opacity = 0;
       }
     } else {
-      // 間隔 0.75 秒後施放下一個造型（沒牙 → 史瑞克 → 侏羅紀世界 循環）
-      if (mainState.timer >= 0.75) {
+      // 間隔 0.75 秒後施放下一個造型（自動輪播模式循環；手動指定模式則持續待命或再放一次）
+      if (mainState.autoRotate && mainState.timer >= 0.75) {
         mainState.patternIdx = (mainState.patternIdx + 1) % patterns.length;
         mainState.cx = (Math.random() - 0.5) * 18;
         mainState.cy = 94 + Math.random() * 14;
@@ -798,5 +800,37 @@ export function createFireworksSystem(scene, onBurstSound = null) {
     }
   }
 
-  return { update };
+  // 祕密觀景台獲得「煙火控制權」後：可立即手動指定施放沒牙／史瑞克／侏羅紀世界，或切回自動輪播！
+  function launchPattern(idx) {
+    const safeIdx = ((idx % patterns.length) + patterns.length) % patterns.length;
+    mainState.autoRotate = false;
+    mainState.patternIdx = safeIdx;
+    mainState.cx = (Math.random() - 0.5) * 10;
+    mainState.cy = 98 + Math.random() * 8;
+    mainState.phase = 'launch';
+    mainState.timer = 0;
+    applyPatternColors(patterns[safeIdx]);
+    fwGroup.visible = true;
+    wasActive = true;
+    // 同步讓左右側陪襯煙火立刻補一發增強儀式感
+    if (sideBursts[0]) {
+      sideBursts[0].phase = 'wait';
+      sideBursts[0].timer = 0.05;
+    }
+    return patterns[safeIdx].name;
+  }
+
+  function enableAutoRotate() {
+    mainState.autoRotate = true;
+    if (mainState.phase === 'cooldown') {
+      mainState.timer = 0.8;
+    }
+  }
+
+  return {
+    update,
+    launchPattern,
+    enableAutoRotate,
+    getPatternNames: () => patterns.map(p => p.name)
+  };
 }

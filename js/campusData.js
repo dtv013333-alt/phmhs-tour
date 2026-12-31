@@ -494,6 +494,19 @@ export const FLOOR5_DISCUSSION_ROOM = {
   ]
 };
 
+// 特教大樓頂樓・祕密觀景台（解開學習中心問號盒表格謎題後解鎖，直望西瀛虹橋與夜間造型煙火！）
+export const SPED_ROOFTOP_DECK = {
+  floorId: 6,
+  y: 11.56,
+  minX: 23.6,
+  maxX: 33.1,
+  minZ: 66.7,
+  maxZ: 81.9,
+  spawnX: 28.4,
+  spawnZ: 74.0,
+  spawnYaw: 1.90 // 面朝西南方西瀛虹橋與煙火！
+};
+
 // 5F 可實際走入參觀之「學習中心／資源班教室」（寬 16m = 2.5 間教室尺度，x ∈ [-8.0, +8.0], z ∈ [-37.8, -28.0]，前後雙門皆可自由進出！）
 export const FLOOR5_RESOURCE_ROOM = {
   westDoorX: -7.09,
@@ -504,6 +517,10 @@ export const FLOOR5_RESOURCE_ROOM = {
   minZ: -37.8,
   maxZ: -28.0,
   baseY: 14.8,
+  // 和室門座標與解鎖後室內範圍
+  tatamiDoorX: 7.02,
+  tatamiDoorZ: -34.5,
+  tatamiBounds: { minX: 5.55, maxX: 7.82, minZ: -37.55, maxZ: -34.5 },
   furnitureBoxes: [
     // 西側教學區（x ∈ [-8.0, -2.6]）：後門北側深棕書櫃（臺灣百岳）、U 型上課桌、西北電腦桌
     { minX: -7.88, maxX: -6.05, minZ: -30.05, maxZ: -29.60 },
@@ -516,8 +533,9 @@ export const FLOOR5_RESOURCE_ROOM = {
     // 北排東側：櫃子與和室之間「兩座獨立寬敞老師辦公桌」（留出 x ∈ [2.66, 4.45] 寬敞座位與走道給兩位女老師 NPC！）
     { minX: 4.46, maxX: 5.26, minZ: -37.55, maxZ: -36.25 },
     { minX: 4.46, maxX: 5.26, minZ: -35.85, maxZ: -34.62 },
-    // 東北角「和室」（三格紅菱形春聯壁龕＋架高淺木雙開拉門）
-    { minX: 5.34, maxX: 8.00, minZ: -37.75, maxZ: -34.45 },
+    // 東北角「和室」西側春聯壁龕柱（始終不可穿透；拉門區於密碼解鎖後開放進入！）
+    { minX: 5.34, maxX: 6.18, minZ: -37.75, maxZ: -34.35 },
+    { minX: 6.18, maxX: 8.00, minZ: -37.75, maxZ: -34.45, isTatamiInterior: true },
     // 東牆（莫蘭迪灰藍牆）：桶裝飲水機＋米白雙滑門鐵櫃（留出前門 x=7.34 寬敞入口動線！）
     { minX: 7.36, maxX: 8.00, minZ: -34.20, maxZ: -30.92 },
     // 南排：西隔間書架＋寬敞灰色 L 型沙發＋東隔間掛白板書架
@@ -570,7 +588,7 @@ function snapToFloor5Zones(pos, allowResourceRoom = true) {
   pos.z = bestZ;
 }
 
-export function clampToFloor5Network(pos, allowResourceRoom = true) {
+export function clampToFloor5Network(pos, allowResourceRoom = true, allowTatami = false) {
   snapToFloor5Zones(pos, allowResourceRoom);
 
   // 在 5F 多功能討論室室內（x ∈ [8.0, 16.7], z < -28.45）時，避開 4 張六角桌椅與窗邊長桌（不影響東樓梯間！）
@@ -615,6 +633,7 @@ export function clampToFloor5Network(pos, allowResourceRoom = true) {
     const rPlayer = 0.35;
     for (let iter = 0; iter < 2; iter++) {
       for (const b of FLOOR5_RESOURCE_ROOM.furnitureBoxes) {
+        if (b.isTatamiInterior && allowTatami) continue;
         const minX = b.minX - rPlayer;
         const maxX = b.maxX + rPlayer;
         const minZ = b.minZ - rPlayer;
@@ -662,6 +681,10 @@ export function getFloor5Elevation(x, z) {
   // 踏上討論室西側白板前木質講台（x ∈ [8.0, 9.55], z ∈ [-35.2, -30.2]）自動升高 +0.26m！
   if (x >= 8.0 && x <= 9.55 && z >= -35.2 && z <= -30.2) {
     return 14.8 + 0.26;
+  }
+  // 走進東北角解鎖後的「和室」榻榻米墊自動升高 +0.48m！
+  if (x >= 5.6 && x <= 7.9 && z >= -37.7 && z <= -34.55) {
+    return 14.8 + 0.48;
   }
   return 14.8;
 }

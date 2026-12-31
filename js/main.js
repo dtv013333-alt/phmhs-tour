@@ -6,6 +6,7 @@ import {
   ZHUANGJING_STAIRWELLS,
   FLOOR5_DISCUSSION_ROOM,
   FLOOR5_RESOURCE_ROOM,
+  SPED_ROOFTOP_DECK,
   getGroundHeight,
   clampToCoastalBoundary,
   clampToFloor2Network,
@@ -67,24 +68,45 @@ const initialQualityMode = detectDefaultQuality(initialTouchDevice);
 const container = document.getElementById('canvas-container');
 const scene = new THREE.Scene();
 
-const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.15, initialQualityMode === 'lite' ? 420 : 900);
+const camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.15, initialQualityMode === 'lite' ? 420 : 900);
 const renderer = new THREE.WebGLRenderer({
   antialias: initialQualityMode !== 'lite',
   powerPreference: 'high-performance'
 });
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(initialQualityMode === 'lite' ? 1 : Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = initialQualityMode !== 'lite';
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 container.appendChild(renderer.domElement);
 
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
+let currentQualityMode = initialQualityMode;
+
+function resizeViewport() {
+  const vv = window.visualViewport;
+  const w = Math.max(1, Math.round(container?.clientWidth || vv?.width || window.innerWidth || 1));
+  const h = Math.max(1, Math.round(container?.clientHeight || vv?.height || window.innerHeight || 1));
+  const aspect = w / h;
+  const isLite = currentQualityMode === 'lite';
+  const baseFov = 58;
+  // 直向或接近正方形的平板／手機適度放寬垂直視角，避免畫面看起來像被放大裁切
+  camera.fov = aspect < 1.45
+    ? Math.min(78, Math.max(baseFov, baseFov + (1.45 - aspect) * 22))
+    : baseFov;
+  camera.aspect = aspect;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(isLite ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(w, h, false);
+}
+
+resizeViewport();
+window.addEventListener('resize', resizeViewport);
+window.addEventListener('orientationchange', () => {
+  resizeViewport();
+  setTimeout(resizeViewport, 120);
+  setTimeout(resizeViewport, 320);
 });
+window.visualViewport?.addEventListener('resize', resizeViewport);
+document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
 
 // =========================================================================
 // 2. 建置澎水校園、即時天氣系統、導航與環境音效
@@ -288,15 +310,15 @@ updateHudCollapseUI();
 const elQualityBtn = document.getElementById('menu-btn-quality');
 function applyQualityMode(mode, persist = false) {
   gameState.qualityMode = mode === 'lite' ? 'lite' : 'high';
+  currentQualityMode = gameState.qualityMode;
   const isLite = gameState.qualityMode === 'lite';
   if (persist) {
     try { localStorage.setItem(QUALITY_STORAGE_KEY, gameState.qualityMode); } catch (_) {}
   }
-  renderer.setPixelRatio(isLite ? 1 : Math.min(window.devicePixelRatio, 2));
   renderer.shadowMap.enabled = !isLite;
   renderer.shadowMap.needsUpdate = true;
   camera.far = isLite ? 420 : 900;
-  camera.updateProjectionMatrix();
+  resizeViewport();
   document.body.classList.toggle('perf-lite', isLite);
   weather.setLiteMode(isLite);
   campus.setPerformanceMode(isLite);
@@ -323,7 +345,12 @@ const modals = {
   elevator: document.getElementById('modal-elevator'),
   stairs: document.getElementById('modal-stairs'),
   gift: document.getElementById('modal-gift'),
-  passphrase: document.getElementById('modal-passphrase')
+  passphrase: document.getElementById('modal-passphrase'),
+  washiAsk: document.getElementById('modal-washi-ask'),
+  washiLock: document.getElementById('modal-washi-lock'),
+  examIntro: document.getElementById('modal-exam-intro'),
+  exam: document.getElementById('modal-exam'),
+  gridPaper: document.getElementById('modal-grid-paper')
 };
 const elNpcBar = document.getElementById('modal-npc');
 
@@ -388,6 +415,8 @@ document.getElementById('btn-start-game').addEventListener('click', () => {
   gameState.started = true;
   elLanding.classList.add('hidden');
   elHud.classList.remove('hidden');
+  resizeViewport();
+  requestAnimationFrame(resizeViewport);
   audio.init();
   updateViewUI();
   updateTouchUI();
@@ -821,24 +850,593 @@ function isGiftReachable(gift, maxDist = 8.5) {
 }
 
 function pickReachableGift(clientX, clientY) {
-  if (!hiddenGiftList.length) return null;
-  const candidateGroups = [];
+  const candidateObjects = [];
   for (const g of hiddenGiftList) {
-    if (isGiftReachable(g, 8.5)) candidateGroups.push(g.group);
+    if (g.requiresTatami && !puzzleState.washiUnlocked) continue;
+    if (isGiftReachable(g, 8.5)) candidateObjects.push(g.group);
   }
-  if (!candidateGroups.length) return null;
+  if (
+    !puzzleState.washiUnlocked &&
+    playerFloor === 5 &&
+    playerPos.z < -28.0 &&
+    campus.washiLockMeshes &&
+    Math.hypot(playerPos.x - FLOOR5_RESOURCE_ROOM.tatamiDoorX, playerPos.z - FLOOR5_RESOURCE_ROOM.tatamiDoorZ) <= 8.5
+  ) {
+    candidateObjects.push(...campus.washiLockMeshes);
+  }
+  if (!candidateObjects.length) return null;
   const rect = renderer.domElement.getBoundingClientRect();
   giftPointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
   giftPointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
   giftRaycaster.setFromCamera(giftPointerNdc, camera);
-  const hits = giftRaycaster.intersectObjects(candidateGroups, true);
+  const hits = giftRaycaster.intersectObjects(candidateObjects, true);
   if (!hits.length) return null;
+  if (hits[0].object?.userData?.puzzleId === 'washi-lock') {
+    return { type: 'washi-lock' };
+  }
   const hitGiftId = hits[0].object?.userData?.giftId;
   return hiddenGiftList.find(g => g.id === hitGiftId) || null;
 }
 
+// === 學習中心完整連環解謎狀態 ===
+const puzzleState = {
+  washiUnlocked: false,
+  examStarted: false,
+  exam1aLetters: false,
+  exam1aMc: false,
+  exam1bLetters: false,
+  exam1bMc: false,
+  examCompleted: false,
+  rooftopUnlocked: false,
+  fireworkControlUnlocked: false
+};
+let wasNearWashi = false;
+let dialValues = [0, 0, 0]; // 目標：6 (羊), 3 (墨鏡), 5 (乖乖)
+
+const elFwCtrlHud = document.getElementById('firework-control-hud');
+const elFwCtrlBody = document.getElementById('fw-ctrl-body');
+const elBtnFwToggle = document.getElementById('btn-fw-toggle');
+const elMenuBtnRooftop = document.getElementById('menu-btn-rooftop');
+
+function renderLockDials() {
+  for (let i = 0; i < 3; i++) {
+    const v = dialValues[i];
+    const pEl = document.getElementById(`dial-prev-${i}`);
+    const cEl = document.getElementById(`dial-cur-${i}`);
+    const nEl = document.getElementById(`dial-next-${i}`);
+    if (pEl) pEl.textContent = String((v + 9) % 10);
+    if (cEl) cEl.textContent = String(v);
+    if (nEl) nEl.textContent = String((v + 1) % 10);
+  }
+}
+renderLockDials();
+
+function openWashiLockModal() {
+  if (puzzleState.washiUnlocked) return;
+  const errEl = document.getElementById('lock-error');
+  if (errEl) { errEl.textContent = ''; errEl.classList.add('hidden'); }
+  renderLockDials();
+  openModal('washiLock');
+}
+
+function checkWashiLockCode() {
+  if (puzzleState.washiUnlocked) return;
+  const code = dialValues.join('');
+  const errEl = document.getElementById('lock-error');
+  if (code === '635') {
+    puzzleState.washiUnlocked = true;
+    if (campus.washiPadlockGroup) campus.washiPadlockGroup.visible = false;
+    audio.playGiftFanfare();
+    closeAllModals();
+    showToast('🔓 密碼正確（6-3-5）！和室門打開囉，快進去看看裡面藏了什麼！', 4000);
+  } else if (errEl) {
+    errEl.textContent = '❌ 密碼不對喔！再數一次春聯上的「羊、墨鏡、乖乖」數量吧！';
+    errEl.classList.remove('hidden');
+  }
+}
+
+document.getElementById('btn-washi-open-lock')?.addEventListener('click', openWashiLockModal);
+document.getElementById('btn-lock-submit')?.addEventListener('click', checkWashiLockCode);
+document.querySelectorAll('[data-dial-step]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const idx = Number(btn.dataset.dialIdx);
+    const step = Number(btn.dataset.dialStep);
+    dialValues[idx] = (dialValues[idx] + step + 10) % 10;
+    audio.playElevatorChime(false);
+    renderLockDials();
+    if (dialValues.join('') === '635') {
+      setTimeout(checkWashiLockCode, 280);
+    }
+  });
+});
+document.querySelectorAll('[data-dial-wheel]').forEach(el => {
+  el.addEventListener('click', () => {
+    const idx = Number(el.dataset.dialWheel);
+    dialValues[idx] = (dialValues[idx] + 1) % 10;
+    audio.playElevatorChime(false);
+    renderLockDials();
+    if (dialValues.join('') === '635') {
+      setTimeout(checkWashiLockCode, 280);
+    }
+  });
+  el.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const idx = Number(el.dataset.dialWheel);
+    const step = e.deltaY > 0 ? -1 : 1;
+    dialValues[idx] = (dialValues[idx] + step + 10) % 10;
+    renderLockDials();
+    if (dialValues.join('') === '635') {
+      setTimeout(checkWashiLockCode, 280);
+    }
+  }, { passive: false });
+});
+
+// === 神秘考卷互動 ===
+function spawnConfettiIn(containerEl, count = 34) {
+  if (!containerEl) return;
+  containerEl.innerHTML = '';
+  const colors = ['#facc15', '#ef4444', '#38bdf8', '#4ade80', '#f472b6', '#fb923c', '#c084fc'];
+  for (let i = 0; i < count; i++) {
+    const piece = document.createElement('span');
+    piece.className = 'confetti-piece';
+    piece.style.left = `${(Math.random() * 96 + 2).toFixed(1)}%`;
+    piece.style.width = `${Math.round(6 + Math.random() * 6)}px`;
+    piece.style.height = `${Math.round(9 + Math.random() * 8)}px`;
+    piece.style.background = colors[i % colors.length];
+    piece.style.setProperty('--delay', `${(Math.random() * 0.45).toFixed(2)}s`);
+    piece.style.setProperty('--dur', `${(1.8 + Math.random() * 1.2).toFixed(2)}s`);
+    piece.style.setProperty('--drift', `${Math.round((Math.random() - 0.5) * 140)}px`);
+    piece.style.setProperty('--spin', `${Math.round((Math.random() > 0.5 ? 1 : -1) * (360 + Math.random() * 480))}deg`);
+    containerEl.appendChild(piece);
+  }
+}
+
+// === 走去隔壁多功能討論室坐下寫考卷之真實動畫狀態機 ===
+const EXAM_WALK_WAYPOINTS = [
+  { x: 7.02, z: -33.75 }, // 走出和室榻榻米
+  { x: 7.31, z: -29.0 },  // 走到資源班前門內側
+  { x: 7.31, z: -26.4 },  // 穿過前門來到 5F 走廊
+  { x: 8.85, z: -26.4 },  // 沿走廊走到隔壁討論室門口
+  { x: 8.85, z: -29.0 },  // 推門進入多功能討論室
+  { x: 9.75, z: -31.0 },  // 走到第一張六角討論桌椅旁
+  { x: 10.04, z: -31.0 }  // 入座位置
+];
+const EXAM_RETURN_WAYPOINTS = [
+  { x: 9.75, z: -31.0 },  // 起身離開桌旁
+  { x: 8.85, z: -29.0 },  // 走到討論室門口內側
+  { x: 8.85, z: -26.4 },  // 走出討論室來到 5F 走廊
+  { x: 7.31, z: -26.4 },  // 沿走廊走回學習中心前門外
+  { x: 7.31, z: -29.0 },  // 推門進入學習中心前門內側
+  { x: 6.55, z: -32.2 },  // 繞過前門旁座位與櫃子進入中央走道
+  { x: -3.2, z: -32.4 },  // 穿越中央走道一路走到隔壁後方（西側）教學區
+  { x: -3.2, z: -33.6 }   // 停在 U 型上課桌旁，面向問號盒子所在位置
+];
+const examWalkState = {
+  active: false,
+  mode: 'to-exam', // 'to-exam' | 'to-learning-center'
+  phase: 'idle',   // 'walking' | 'sitting' | 'arrived-turn'
+  waypoints: EXAM_WALK_WAYPOINTS,
+  wpIdx: 0,
+  sitTimer: 0
+};
+let isSeatedForExam = false;
+let examAutoWalkTimer = null;
+
+function clearExamAutoWalkTimer() {
+  if (examAutoWalkTimer) {
+    clearInterval(examAutoWalkTimer);
+    examAutoWalkTimer = null;
+  }
+}
+
+function scheduleExamAutoWalk(seconds = 4) {
+  clearExamAutoWalkTimer();
+  const btn = document.getElementById('btn-exam-back');
+  let remain = seconds;
+  if (btn) btn.textContent = `🚶 立即帶你走去後方教學區（${remain} 秒後自動出發）`;
+  examAutoWalkTimer = setInterval(() => {
+    remain -= 1;
+    if (remain <= 0) {
+      clearExamAutoWalkTimer();
+      if (gameState.activeModal === 'exam') {
+        startWalkBackToLearningCenter();
+      }
+      return;
+    }
+    if (btn) btn.textContent = `🚶 立即帶你走去後方教學區（${remain} 秒後自動出發）`;
+  }, 1000);
+}
+
+function startWalkToExam() {
+  closeAllModals();
+  nav.clearRoute();
+  elHudNavStatus.classList.add('hidden');
+  puzzleState.examStarted = true;
+  isSeatedForExam = false;
+  examWalkState.active = true;
+  examWalkState.mode = 'to-exam';
+  examWalkState.phase = 'walking';
+  examWalkState.waypoints = EXAM_WALK_WAYPOINTS;
+  examWalkState.wpIdx = 0;
+  examWalkState.sitTimer = 0;
+  // 若玩家已經在討論室裡面，直接走去座位坐下
+  if (playerPos.x >= 8.2 && playerPos.z <= -28.4) {
+    examWalkState.wpIdx = 5;
+  } else if (playerPos.z >= -27.5) {
+    examWalkState.wpIdx = 3;
+  }
+  showToast('🚶 正在走去隔壁教室坐下寫考卷...', 3600);
+}
+
+function startWalkBackToLearningCenter() {
+  clearExamAutoWalkTimer();
+  closeAllModals();
+  nav.clearRoute();
+  elHudNavStatus.classList.add('hidden');
+  isSeatedForExam = false;
+  isCrouching = false;
+  examWalkState.active = true;
+  examWalkState.mode = 'to-learning-center';
+  examWalkState.phase = 'walking';
+  examWalkState.waypoints = EXAM_RETURN_WAYPOINTS;
+  examWalkState.wpIdx = 0;
+  examWalkState.sitTimer = 0;
+  // 若玩家已經在走廊或學習中心內，從最近的轉折點接續走
+  if (playerPos.x <= 7.8 && playerPos.z <= -28.2) {
+    examWalkState.wpIdx = playerPos.x <= -2.6 ? 7 : 5;
+  } else if (playerPos.z >= -27.5) {
+    examWalkState.wpIdx = 3;
+  }
+  showToast('🚶 考卷寫完囉！正在自動帶你走去隔壁後方教學區...', 4200);
+}
+
+document.getElementById('btn-go-write-exam')?.addEventListener('click', startWalkToExam);
+
+function updateExamPart2Visibility() {
+  const ready = puzzleState.exam1aMc && puzzleState.exam1bMc;
+  document.getElementById('exam-part2')?.classList.toggle('hidden', !ready);
+}
+
+document.getElementById('btn-exam-hint')?.addEventListener('click', () => {
+  document.getElementById('exam-hint-note')?.classList.remove('hidden');
+});
+
+document.getElementById('btn-ex1-check')?.addEventListener('click', () => {
+  const a = (document.getElementById('ex1-0')?.value || '').trim().toLowerCase();
+  const b = (document.getElementById('ex1-1')?.value || '').trim().toLowerCase();
+  const c = (document.getElementById('ex1-2')?.value || '').trim().toLowerCase();
+  const st = document.getElementById('ex1-status');
+  if (a === 'y' && b === 'd' && c === 's') {
+    puzzleState.exam1aLetters = true;
+    if (st) { st.textContent = '✓ 正確'; st.style.color = '#16a34a'; }
+    document.getElementById('ex1-mc')?.classList.remove('hidden');
+    audio.playElevatorChime(false);
+  } else if (st) {
+    st.textContent = '再想想喔！';
+    st.style.color = '#dc2626';
+  }
+});
+
+document.getElementById('btn-ex2-check')?.addEventListener('click', () => {
+  const a = (document.getElementById('ex2-0')?.value || '').trim().toLowerCase();
+  const b = (document.getElementById('ex2-1')?.value || '').trim().toLowerCase();
+  const st = document.getElementById('ex2-status');
+  if (a === 'u' && b === 't') {
+    puzzleState.exam1bLetters = true;
+    if (st) { st.textContent = '✓ 正確'; st.style.color = '#16a34a'; }
+    document.getElementById('ex2-mc')?.classList.remove('hidden');
+    audio.playElevatorChime(false);
+  } else if (st) {
+    st.textContent = '再想想喔！';
+    st.style.color = '#dc2626';
+  }
+});
+
+document.querySelectorAll('[data-mc]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const q = btn.dataset.mc;
+    const isRight = btn.dataset.ans === 'correct';
+    const msgEl = document.getElementById(`ex${q}-mc-msg`);
+    btn.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('wrong'));
+    if (isRight) {
+      btn.classList.add('correct');
+      btn.parentElement.querySelectorAll('button').forEach(b => { b.disabled = true; });
+      if (q === '1') {
+        puzzleState.exam1aMc = true;
+        if (msgEl) { msgEl.textContent = '🎉 答對了！正是「財源廣進」！'; msgEl.style.color = '#15803d'; }
+      } else {
+        puzzleState.exam1bMc = true;
+        if (msgEl) { msgEl.textContent = '🎉 答對了！正是「過勞倦怠」！'; msgEl.style.color = '#15803d'; }
+      }
+      audio.playElevatorChime(false);
+      updateExamPart2Visibility();
+    } else {
+      btn.classList.add('wrong');
+      if (msgEl) { msgEl.textContent = '再選選看喔！'; msgEl.style.color = '#dc2626'; }
+    }
+  });
+});
+
+// === 考卷第二部分：拖曳（或點選）字母放入五個格子重組 STUDY ===
+const slotContents = [null, null, null, null, null]; // [{ tileId, letter }]
+let draggingTileData = null;
+
+function renderDragWordUI() {
+  const usedIds = new Set(slotContents.filter(Boolean).map(s => s.tileId));
+  document.querySelectorAll('#exam-letter-pool .drag-tile').forEach(tile => {
+    const isUsed = usedIds.has(tile.dataset.tileId);
+    tile.classList.toggle('placed', isUsed);
+    tile.setAttribute('draggable', String(!isUsed));
+  });
+  document.querySelectorAll('#exam-drop-slots .drop-slot').forEach(slot => {
+    const idx = Number(slot.dataset.slot);
+    const item = slotContents[idx];
+    slot.textContent = item ? item.letter : '';
+    slot.classList.toggle('filled', Boolean(item));
+  });
+}
+
+function placeTileInSlot(tileId, letter, slotIdx) {
+  // 若該字母原本已在其他格子，先移除
+  for (let i = 0; i < 5; i++) {
+    if (slotContents[i]?.tileId === tileId) slotContents[i] = null;
+  }
+  slotContents[slotIdx] = { tileId, letter };
+  renderDragWordUI();
+}
+
+document.querySelectorAll('#exam-letter-pool .drag-tile').forEach(tile => {
+  tile.addEventListener('dragstart', (e) => {
+    if (tile.classList.contains('placed')) { e.preventDefault(); return; }
+    draggingTileData = { tileId: tile.dataset.tileId, letter: tile.dataset.letter };
+    e.dataTransfer?.setData('text/plain', tile.dataset.tileId);
+  });
+  // 手機／平板／電腦點擊也能直接依序放入下一個空格！
+  tile.addEventListener('click', () => {
+    if (tile.classList.contains('placed')) return;
+    const emptyIdx = slotContents.findIndex(v => !v);
+    if (emptyIdx !== -1) {
+      placeTileInSlot(tile.dataset.tileId, tile.dataset.letter, emptyIdx);
+    }
+  });
+});
+
+document.querySelectorAll('#exam-drop-slots .drop-slot').forEach(slot => {
+  const idx = Number(slot.dataset.slot);
+  slot.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    slot.classList.add('drag-over');
+  });
+  slot.addEventListener('dragleave', () => slot.classList.remove('drag-over'));
+  slot.addEventListener('drop', (e) => {
+    e.preventDefault();
+    slot.classList.remove('drag-over');
+    if (draggingTileData) {
+      placeTileInSlot(draggingTileData.tileId, draggingTileData.letter, idx);
+      draggingTileData = null;
+    }
+  });
+  // 點已填入的格子可把字母放回上方池子
+  slot.addEventListener('click', () => {
+    if (slotContents[idx]) {
+      slotContents[idx] = null;
+      renderDragWordUI();
+    }
+  });
+});
+
+document.getElementById('btn-ex3-reset')?.addEventListener('click', () => {
+  for (let i = 0; i < 5; i++) slotContents[i] = null;
+  renderDragWordUI();
+  const msg = document.getElementById('ex3-msg');
+  if (msg) msg.textContent = '';
+});
+
+document.getElementById('btn-ex3-check')?.addEventListener('click', () => {
+  const word = slotContents.map(s => s ? s.letter : '').join('').toLowerCase();
+  const msg = document.getElementById('ex3-msg');
+  if (word.length < 5) {
+    if (msg) { msg.textContent = '請先把 5 個字母都放進格子裡喔！'; msg.style.color = '#d97706'; }
+    return;
+  }
+  if (word === 'study') {
+    puzzleState.examCompleted = true;
+    const scoreVal = document.getElementById('exam-score-val');
+    if (scoreVal) scoreVal.textContent = '100分';
+    document.getElementById('exam-complete-box')?.classList.remove('hidden');
+    if (msg) { msg.textContent = '✅ 拼對了！滿分 100 分！'; msg.style.color = '#15803d'; }
+    audio.playGiftFanfare();
+    spawnConfettiIn(document.getElementById('exam-confetti'), 42);
+    scheduleExamAutoWalk(4);
+  } else if (msg) {
+    msg.textContent = '❌ 順序還不對喔！試試拖曳調整成「學習」的英文單字！';
+    msg.style.color = '#dc2626';
+  }
+});
+
+document.getElementById('btn-exam-back')?.addEventListener('click', startWalkBackToLearningCenter);
+document.querySelector('#modal-exam .exam-close-btn')?.addEventListener('click', () => {
+  if (examAutoWalkTimer) {
+    startWalkBackToLearningCenter();
+  }
+});
+
+// === 問號盒子裡的紙條座標表格（點錯 3 次重新排列字母與數字；M + 12 始終為 🎆！）===
+const BASE_GRID_COLS = ['A', 'K', 'M', 'S', 'W'];
+const BASE_GRID_ROWS = [8, 10, 12, 14];
+const GRID_ICON_MAP = {
+  A8: '⭐', K8: '🐚', M8: '⛵', S8: '🌙', W8: '🌊',
+  A10: '🎁', K10: '🐬', M10: '⚓', S10: '🐑', W10: '☁️',
+  A12: '🌈', K12: '🕶️', M12: '🎆', S12: '☀️', W12: '🐠',
+  A14: '🔔', K14: '🌴', M14: '💚', S14: '🧭', W14: '🏖️'
+};
+let curGridCols = [...BASE_GRID_COLS];
+let curGridRows = [...BASE_GRID_ROWS];
+let gridWrongCount = 0;
+
+function shuffleArray(arr) {
+  const out = [...arr];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+function buildMysteryGridUI() {
+  const grid = document.getElementById('mystery-grid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  const corner = document.createElement('div');
+  corner.className = 'grid-hdr grid-hdr-corner';
+  grid.appendChild(corner);
+  for (const col of curGridCols) {
+    const h = document.createElement('div');
+    h.className = 'grid-hdr';
+    h.textContent = col;
+    grid.appendChild(h);
+  }
+  for (let r = 0; r < curGridRows.length; r++) {
+    const rowNum = curGridRows[r];
+    const rh = document.createElement('div');
+    rh.className = 'grid-hdr';
+    rh.textContent = String(rowNum);
+    grid.appendChild(rh);
+    for (let c = 0; c < curGridCols.length; c++) {
+      const colLet = curGridCols[c];
+      const coord = `${colLet}${rowNum}`;
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'grid-cell';
+      cell.textContent = GRID_ICON_MAP[coord] || '❓';
+      cell.dataset.coord = coord;
+      cell.addEventListener('click', () => {
+        const err = document.getElementById('grid-error');
+        if (coord === 'M12') {
+          cell.classList.add('right');
+          if (err) err.classList.add('hidden');
+          puzzleState.rooftopUnlocked = true;
+          elMenuBtnRooftop?.classList.remove('hidden');
+          audio.playGiftFanfare();
+          spawnConfettiIn(document.getElementById('grid-confetti'), 40);
+          setTimeout(() => {
+            document.getElementById('grid-puzzle-body')?.classList.add('hidden');
+            document.getElementById('grid-unlock-box')?.classList.remove('hidden');
+          }, 320);
+        } else {
+          gridWrongCount++;
+          cell.classList.remove('wrong');
+          void cell.offsetWidth;
+          cell.classList.add('wrong');
+          if (gridWrongCount % 3 === 0) {
+            curGridCols = shuffleArray(BASE_GRID_COLS);
+            curGridRows = shuffleArray(BASE_GRID_ROWS);
+            if (err) {
+              err.textContent = `🔄 已點錯 3 次，字母與數字已重新排列！請重新找找看喔！`;
+              err.classList.remove('hidden');
+            }
+            setTimeout(() => buildMysteryGridUI(), 260);
+          } else if (err) {
+            const left = 3 - (gridWrongCount % 3);
+            err.textContent = `❌ 不是「${coord}」喔！（再錯 ${left} 次會重新排列）`;
+            err.classList.remove('hidden');
+          }
+        }
+      });
+      grid.appendChild(cell);
+    }
+  }
+}
+buildMysteryGridUI();
+
+function goToSecretRooftop() {
+  closeAllModals();
+  puzzleState.fireworkControlUnlocked = true;
+  elFwCtrlHud?.classList.remove('hidden');
+  teleportTo(
+    SPED_ROOFTOP_DECK.spawnX,
+    SPED_ROOFTOP_DECK.spawnZ,
+    SPED_ROOFTOP_DECK.spawnYaw,
+    '🎆 已抵達特教大樓頂樓・祕密觀景台！獲得「煙火控制權」✨',
+    SPED_ROOFTOP_DECK.floorId
+  );
+  cameraYaw = SPED_ROOFTOP_DECK.spawnYaw;
+  cameraPitch = 0.08;
+  // 自動切換為夜晚模式並立即施放煙火（之後持續自動輪播造型煙火）
+  weather.setTimeSetting('night');
+  updateWeatherUI();
+  fireworks.launchPattern(0);
+  fireworks.enableAutoRotate();
+  showToast('🌙🎆 已抵達特教大樓頂樓・祕密觀景台！自動切換為夜晚並施放煙火 ✨', 4600);
+}
+
+document.getElementById('btn-go-rooftop')?.addEventListener('click', goToSecretRooftop);
+elMenuBtnRooftop?.addEventListener('click', goToSecretRooftop);
+
+// === 煙火控制台按鈕 ===
+elBtnFwToggle?.addEventListener('click', () => {
+  const hidden = elFwCtrlBody?.classList.toggle('hidden');
+  if (elBtnFwToggle) elBtnFwToggle.textContent = hidden ? '▾' : '▴';
+});
+function manualLaunchFirework(idx, label) {
+  if (weather.state.effectiveTime !== 'night') {
+    weather.setTimeSetting('night');
+    updateWeatherUI();
+  }
+  fireworks.launchPattern(idx);
+  showToast(`🎆 施放「${label}」造型煙火！`, 2600);
+}
+document.getElementById('btn-fw-toothless')?.addEventListener('click', () => manualLaunchFirework(0, '沒牙'));
+document.getElementById('btn-fw-shrek')?.addEventListener('click', () => manualLaunchFirework(1, '史瑞克'));
+document.getElementById('btn-fw-jurassic')?.addEventListener('click', () => manualLaunchFirework(2, '侏羅紀世界'));
+document.getElementById('btn-fw-auto')?.addEventListener('click', () => {
+  if (weather.state.effectiveTime !== 'night') {
+    weather.setTimeSetting('night');
+    updateWeatherUI();
+  }
+  fireworks.enableAutoRotate();
+  showToast('🔁 已切換回煙火自動輪播秀！', 2200);
+});
+document.getElementById('btn-fw-night')?.addEventListener('click', () => {
+  weather.setTimeSetting('night');
+  updateWeatherUI();
+  showToast('🌙 已切換至夜晚模式，欣賞西瀛虹橋煙火秀！', 2400);
+});
+document.getElementById('btn-fw-leave')?.addEventListener('click', () => {
+  teleportTo(34, 60.5, 0, '已從特教大樓頂樓返回 1F 地面', 1);
+});
+
 function openGiftSurprise(gift) {
   if (!gift) return;
+  if (gift.type === 'washi-lock') {
+    openWashiLockModal();
+    return;
+  }
+  if (gift.kind === 'exam-gift') {
+    if (!puzzleState.washiUnlocked) {
+      openWashiLockModal();
+      return;
+    }
+    gift.opened = true;
+    audio.playGiftFanfare();
+    if (puzzleState.examCompleted) {
+      openModal('exam');
+    } else {
+      // 先跳出「恭喜獲得一張神秘考卷！」卡片，等玩家親手按下「去寫考卷」才真的走去隔壁教室坐下！
+      openModal('examIntro');
+    }
+    return;
+  }
+  if (gift.kind === 'mystery-grid') {
+    if (!puzzleState.examCompleted) {
+      showToast('❓ 裡面好像有一張神秘紙條…先去解開「和室密碼鎖」完成考卷再來看看吧！', 3800);
+      return;
+    }
+    gift.opened = true;
+    audio.playGiftFanfare();
+    openModal('gridPaper');
+    return;
+  }
   const isFirstOpen = !gift.opened;
   gift.opened = true;
   audio.playGiftFanfare();
@@ -937,6 +1535,8 @@ function triggerInteract() {
     teleportTo(e1.x, e1.z, e1.yaw, '🪜 已走下樓梯返回自強樓南側 1F 地面', 1);
   } else if (nearbyTarget.type === 'res-door-locked') {
     openPassphraseModal();
+  } else if (nearbyTarget.type === 'washi-lock') {
+    openWashiLockModal();
   } else if (nearbyTarget.type === 'npc') {
     openNpcDialog(nearbyTarget.data);
   } else {
@@ -960,13 +1560,18 @@ function teleportTo(x, z, yaw = 0, toastMsg = null, targetFloor = 1) {
   }
   elevRide.wasNearElevator = false;
   activeStairState = null;
+  examWalkState.active = false;
+  clearExamAutoWalkTimer();
+  isSeatedForExam = false;
   autoWalkGuard.reset();
   playerFloor = targetFloor;
   floorBaseY = targetFloor === 1
     ? getGroundHeight(x, z)
     : (targetFloor === 2
       ? getFloor2Elevation(x, z)
-      : (targetFloor === 5 ? getFloor5Elevation(x, z) : (ELEVATOR_CONFIG.floorHeights[targetFloor] ?? 0)));
+      : (targetFloor === 5
+        ? getFloor5Elevation(x, z)
+        : (targetFloor === SPED_ROOFTOP_DECK.floorId ? SPED_ROOFTOP_DECK.y : (ELEVATOR_CONFIG.floorHeights[targetFloor] ?? 0))));
   campus.elevatorRig.setCabinY(ELEVATOR_CONFIG.floorHeights[targetFloor] ?? 0);
   playerPos.set(x, floorBaseY, z);
   velY = 0;
@@ -1340,9 +1945,15 @@ function resolveCollisions(pos) {
     clampToFloor2Network(pos);
     return;
   }
-  // 5F 包含莊敬樓 5F 陽台走廊＋學習中心與多功能討論室兩間可走入教室（學習中心需先輸入通關密語才能走入！）
+  // 6 = 特教大樓頂樓・祕密觀景台（安全圍欄範圍內自由漫遊賞煙火！）
+  if (playerFloor === SPED_ROOFTOP_DECK.floorId) {
+    pos.x = Math.max(SPED_ROOFTOP_DECK.minX, Math.min(SPED_ROOFTOP_DECK.maxX, pos.x));
+    pos.z = Math.max(SPED_ROOFTOP_DECK.minZ, Math.min(SPED_ROOFTOP_DECK.maxZ, pos.z));
+    return;
+  }
+  // 5F 包含莊敬樓 5F 陽台走廊＋學習中心與多功能討論室兩間可走入教室（學習中心需先輸入通關密語；和室需先解開 635 密碼鎖！）
   if (playerFloor === 5) {
-    clampToFloor5Network(pos, learningCenterUnlocked);
+    clampToFloor5Network(pos, learningCenterUnlocked, puzzleState.washiUnlocked);
     for (const ent of npcEntities) {
       if ((ent.data.floor || 1) !== 5) continue;
       const minDist = 0.36 + 0.36;
@@ -1701,7 +2312,78 @@ function animate() {
   const moveSpeed = isCrouching ? 3.2 : (isSprinting ? 10.5 : 6.2);
   let actualSpeed = 0;
 
-  if (Math.abs(moveForward) > 0.01 || Math.abs(moveRight) > 0.01) {
+  if (examWalkState.active) {
+    // 正在自動走路去隔壁教室坐下寫考卷，或考完走回學習中心教學區
+    if (examWalkState.phase === 'walking') {
+      const wps = examWalkState.waypoints || EXAM_WALK_WAYPOINTS;
+      const target = wps[examWalkState.wpIdx];
+      const dx = target.x - playerPos.x;
+      const dz = target.z - playerPos.z;
+      const dist = Math.hypot(dx, dz);
+      const walkSpd = 4.2;
+      if (dist < 0.22) {
+        playerPos.x = target.x;
+        playerPos.z = target.z;
+        examWalkState.wpIdx++;
+        if (examWalkState.wpIdx >= wps.length) {
+          if (examWalkState.mode === 'to-learning-center') {
+            examWalkState.phase = 'arrived-turn';
+            examWalkState.sitTimer = 0;
+          } else {
+            examWalkState.phase = 'sitting';
+            examWalkState.sitTimer = 0;
+          }
+        }
+      } else {
+        const nx = dx / dist;
+        const nz = dz / dist;
+        playerPos.x += nx * Math.min(dist, walkSpd * dt);
+        playerPos.z += nz * Math.min(dist, walkSpd * dt);
+        actualSpeed = walkSpd;
+        const desiredYaw = Math.atan2(-nx, -nz);
+        let diff = desiredYaw - playerYaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        playerYaw += diff * Math.min(1, dt * 10);
+        cameraYaw += diff * Math.min(1, dt * 5);
+      }
+      isCrouching = false;
+    } else if (examWalkState.phase === 'sitting') {
+      // 面向六角討論桌並緩緩坐下！
+      const targetYaw = -Math.PI / 2;
+      let diff = targetYaw - playerYaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      playerYaw += diff * Math.min(1, dt * 10);
+      cameraYaw += diff * Math.min(1, dt * 6);
+      isCrouching = true;
+      isSeatedForExam = true;
+      examWalkState.sitTimer += dt;
+      if (examWalkState.sitTimer >= 0.65) {
+        examWalkState.active = false;
+        examWalkState.phase = 'idle';
+        openModal('exam');
+      }
+    } else if (examWalkState.phase === 'arrived-turn') {
+      // 抵達學習中心後方（西側）教學區後，面向 U 型桌與問號盒子方向並交還控制權
+      const targetYaw = Math.atan2(5.62 - 3.2, 34.86 - 33.6);
+      let diff = targetYaw - playerYaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      playerYaw += diff * Math.min(1, dt * 10);
+      cameraYaw += diff * Math.min(1, dt * 6);
+      examWalkState.sitTimer += dt;
+      if (examWalkState.sitTimer >= 0.55) {
+        examWalkState.active = false;
+        examWalkState.phase = 'idle';
+        showToast('🔍 到隔壁後方教學區囉！快在 U 型桌附近找找「問號盒子」吧！', 4200);
+      }
+    }
+  } else if (Math.abs(moveForward) > 0.01 || Math.abs(moveRight) > 0.01) {
+    if (isSeatedForExam) {
+      isSeatedForExam = false;
+      isCrouching = false;
+    }
     const fwdX = -Math.sin(cameraYaw);
     const fwdZ = -Math.cos(cameraYaw);
     const rightX = Math.cos(cameraYaw);
@@ -1799,7 +2481,9 @@ function animate() {
       ? getGroundHeight(playerPos.x, playerPos.z)
       : (playerFloor === 2
         ? getFloor2Elevation(playerPos.x, playerPos.z)
-        : (playerFloor === 5 ? getFloor5Elevation(playerPos.x, playerPos.z) : (ELEVATOR_CONFIG.floorHeights[playerFloor] ?? 0)));
+        : (playerFloor === 5
+          ? getFloor5Elevation(playerPos.x, playerPos.z)
+          : (playerFloor === SPED_ROOFTOP_DECK.floorId ? SPED_ROOFTOP_DECK.y : (ELEVATOR_CONFIG.floorHeights[playerFloor] ?? 0))));
   }
 
   // 5F 多功能討論室白門＋資源班教室（學習中心）東西雙門自動開合動畫（學習中心須先解鎖通關密語才會開門！）
@@ -1812,6 +2496,19 @@ function animate() {
   animateDoor(campus.discussionDoorPivot, FLOOR5_DISCUSSION_ROOM.doorX, FLOOR5_DISCUSSION_ROOM.doorZ, true);
   animateDoor(campus.resourceWestDoorPivot, FLOOR5_RESOURCE_ROOM.westDoorX, FLOOR5_RESOURCE_ROOM.doorZ, learningCenterUnlocked);
   animateDoor(campus.resourceEastDoorPivot, FLOOR5_RESOURCE_ROOM.eastDoorX, FLOOR5_RESOURCE_ROOM.doorZ, learningCenterUnlocked);
+
+  // 和室雙開滑門解鎖後平滑收進西側牆內口袋（絕不凸出穿進隔壁多功能討論室！）
+  if (campus.washiDoorLPivot && campus.washiDoorRPivot) {
+    const targetLX = puzzleState.washiUnlocked ? 5.76 : 6.58;
+    const targetRX = puzzleState.washiUnlocked ? 5.84 : 7.46;
+    const targetRZ = puzzleState.washiUnlocked ? -34.59 : -34.52;
+    campus.washiDoorLPivot.position.x += (targetLX - campus.washiDoorLPivot.position.x) * Math.min(1, dt * 5.5);
+    campus.washiDoorRPivot.position.x += (targetRX - campus.washiDoorRPivot.position.x) * Math.min(1, dt * 5.5);
+    campus.washiDoorRPivot.position.z += (targetRZ - campus.washiDoorRPivot.position.z) * Math.min(1, dt * 5.5);
+  }
+  if (elFwCtrlHud) {
+    elFwCtrlHud.classList.toggle('hidden', !puzzleState.fireworkControlUnlocked);
+  }
 
   // 重力與跳躍（依目前地形／樓層高度 floorBaseY 平滑落地與上下階梯／斜坡）
   if (!isGrounded || playerPos.y > floorBaseY + 0.22) {
@@ -1845,7 +2542,8 @@ function animate() {
     playerYaw = cameraYaw;
   } else {
     const targetY = playerPos.y + 1.55;
-    const isUpperCorridor = playerFloor >= 2 && !activeStairState;
+    const isRooftop = playerFloor === SPED_ROOFTOP_DECK.floorId;
+    const isUpperCorridor = playerFloor >= 2 && !isRooftop && !activeStairState;
     const effDist = activeStairState
       ? Math.min(cameraDist, activeStairState.type === 'zq-1f' ? 3.8 : (activeStairState.type === 'zj' ? 2.35 : 2.55))
       : (isUpperCorridor ? Math.min(cameraDist, 3.8) : cameraDist);
@@ -2029,6 +2727,29 @@ function animate() {
     wasNearResDoor = false;
   }
 
+  // 5b4. 和室門口 3 位數密碼鎖偵測：未解鎖前經過和室門時，詢問要不要解鎖或繼續逛逛！
+  if (playerFloor === 5 && learningCenterUnlocked && !puzzleState.washiUnlocked && playerPos.z < -28.0) {
+    const dWashi = Math.hypot(playerPos.x - FLOOR5_RESOURCE_ROOM.tatamiDoorX, playerPos.z - FLOOR5_RESOURCE_ROOM.tatamiDoorZ);
+    if (dWashi > 2.3) {
+      wasNearWashi = false;
+    }
+    if (
+      dWashi <= 1.55 &&
+      !wasNearWashi &&
+      !gameState.activeModal &&
+      !gameState.activeNpc &&
+      !elevRide.active
+    ) {
+      wasNearWashi = true;
+      openModal('washiAsk');
+    }
+    if (!foundTarget && dWashi <= 2.2) {
+      foundTarget = { type: 'washi-lock' };
+    }
+  } else {
+    wasNearWashi = false;
+  }
+
   // 5c. 偵測同樓層 NPC（1F 戶外 NPC 與 5F 學習中心三位女老師皆可按 E 對話；室內老師需走進室內才觸發，避免在走廊隔牆誤觸！）
   if (!foundTarget) {
     let closestNpcDist = playerFloor === 5 ? 3.2 : 4.6;
@@ -2059,6 +2780,9 @@ function animate() {
       : '目前位置：自強樓 1F 架高連續走廊（北端進室內樓梯上莊敬 2F・中庭與南側皆有樓梯下地面）';
   } else if (activeStairState && activeStairState.type === 'jy-stair') {
     elHudLocation.textContent = `目前位置：${activeStairState.label}（可步行上下敬業樓 1F ↔ 2F）`;
+  } else if (playerFloor === SPED_ROOFTOP_DECK.floorId) {
+    elHudLocation.textContent = '目前位置：特教大樓頂樓・祕密觀景台（擁有煙火控制權・可自由施放沒牙／史瑞克／侏羅紀煙火！）';
+    // 觀景台視野開闊，避免被上方走廊上限夾住
   } else if (playerFloor >= 2) {
     if (playerFloor === 2 && playerPos.z > -24.5) {
       if (playerPos.x >= -26.6 && playerPos.z >= 24.4) {
@@ -2113,6 +2837,8 @@ function animate() {
       elInteractText.textContent = '走下樓梯返回自強樓 1F 地面';
     } else if (nearbyTarget.type === 'res-door-locked') {
       elInteractText.textContent = '🔐 輸入學習中心通關密語開門';
+    } else if (nearbyTarget.type === 'washi-lock') {
+      elInteractText.textContent = '🔒 點擊或按 E 解開和室三位數密碼鎖';
     } else if (nearbyTarget.type === 'npc') {
       elInteractText.textContent = `與「${nearbyTarget.data.data.name}」對話`;
     } else {
