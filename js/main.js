@@ -930,7 +930,7 @@ function checkWashiLockCode() {
     closeAllModals();
     showToast('🔓 密碼正確（6-3-5）！和室門打開囉，快進去看看裡面藏了什麼！', 4000);
   } else if (errEl) {
-    errEl.textContent = '❌ 密碼不對喔！再數一次春聯上的「羊、墨鏡、乖乖」數量吧！';
+    errEl.textContent = '❌ 密碼錯誤，仔細數數和室旁春聯上各自出現的數量吧！';
     errEl.classList.remove('hidden');
   }
 }
@@ -1247,7 +1247,7 @@ document.getElementById('btn-ex3-check')?.addEventListener('click', () => {
     if (msg) { msg.textContent = '✅ 拼對了！滿分 100 分！'; msg.style.color = '#15803d'; }
     audio.playGiftFanfare();
     spawnConfettiIn(document.getElementById('exam-confetti'), 42);
-    scheduleExamAutoWalk(4);
+    scheduleExamAutoWalk(10);
   } else if (msg) {
     msg.textContent = '❌ 順序還不對喔！試試拖曳調整成「學習」的英文單字！';
     msg.style.color = '#dc2626';
